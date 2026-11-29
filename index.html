@@ -39,22 +39,22 @@
   #sel .dot.on{outline:3px solid #ff5d8f;outline-offset:0}
   #menu{left:0;right:0;top:0;display:flex;gap:6px;padding:6px;background:transparent;box-sizing:border-box}
   #menu button{flex:1 1 0;min-width:0;height:38px;padding:0 1px;font:bold 10px 'Courier New',Courier,monospace;letter-spacing:0;text-transform:uppercase;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;border-radius:0;touch-action:manipulation;white-space:nowrap;overflow:hidden}
-  #menu button#mK{flex:0 0 46px}
+  #menu{gap:0!important} #menu button+button{margin-left:-2px} #menu button#mK{flex:0 0 44px;color:#f2c230}
   #menu button .cn{display:inline-block;width:20px;height:20px;border-radius:50%;background:#f2c230;border:2px solid #8a6a08;box-shadow:inset 0 0 0 3px #f8dc6a;vertical-align:middle}
   #menu button:active,#menu button.on{background:#333}
   #menu button.rec{background:#5a1010}
   @keyframes bl{50%{opacity:.15}} #menu button.rec .rd{animation:bl .6s infinite}
-  #menu button{font-size:15px!important;letter-spacing:1px}
+  #menu button{font-size:13px!important;letter-spacing:0}
   #menu button .rd{display:inline-block;width:18px;height:18px;border-radius:50%;background:#d11;border:2px solid #600;vertical-align:middle}
   #panIn{max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
-  #mixname{position:fixed;left:8px;top:52px;font:bold 12px 'Courier New',Courier,monospace;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;padding:3px 6px;z-index:5;max-width:48vw}
+  #mixname{position:fixed;left:8px;bottom:14px;font:bold 12px 'Courier New',Courier,monospace;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;padding:3px 6px;z-index:5;max-width:48vw}
   #score{top:52px!important;right:8px!important;font:bold 12px 'Courier New',Courier,monospace!important;border-radius:0!important;border:2px solid #fff!important;padding:3px 6px!important}
   #yt{top:96px!important}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="menu" class="ui"><button id="mC">COLOR</button><button id="mM">MUSIC</button><button id="mR" title="REC"><span class="rd"></span></button><button id="mK" title="Coin game" aria-label="Coin game"><span class="cn"></span></button></div>
+<div id="menu" class="ui"><button id="mS">SKIN</button><button id="mC">POWDER</button><button id="mM">MUSIC</button><button id="mR" title="REC"><span class="rd"></span></button><button id="mK" title="Coin game" aria-label="Coin game">$</button></div>
 <h1>THE POWDER KEY</h1>
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
@@ -328,7 +328,7 @@ for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','
 function openPan(html){ panIn.innerHTML = html + '<button id="pX">Close</button>'; pan.style.display = 'flex'; document.getElementById('pX').onclick = () => { pan.style.display = 'none'; }; }
 function swRow(title, which){ let h = '<p>'+title+'</p>'; SKINS.forEach((s,i)=>{ h += '<span class="sw'+((which==='n'?skinNose:skinHand)===i?' on':'')+'" data-w="'+which+'" data-i="'+i+'" style="background:'+s[0]+'" title="'+s[1]+'"></span>'; }); return h; }
 document.getElementById('bColor').onclick = () => {
-  openPan('<h3>COLOR</h3>'+swRow('NOSE','n')+swRow('HAND','h')+'<p>The key never changes color. Pick the powder in POWDER.</p>');
+  openPan('<h3>SKIN</h3>'+swRow('NOSE','n')+swRow('HAND','h')+'<p>The key never changes color. Pick the powder in POWDER.</p>');
   panIn.querySelectorAll('.sw').forEach(el => el.onclick = () => { const i = +el.dataset.i; if(el.dataset.w==='n') skinNose = i; else skinHand = i;
     panIn.querySelectorAll('.sw[data-w="'+el.dataset.w+'"]').forEach(x=>x.classList.remove('on')); el.classList.add('on'); try{ localStorage.setItem('cleSkin', skinNose+','+skinHand); }catch(e){} });
 };
@@ -463,7 +463,8 @@ requestAnimationFrame(loop);
 (function(){
   const $m = id => document.getElementById(id);
   $m('mK').onclick = () => { window.open('https://zzzzz-games.github.io/don/', '_blank', 'noopener'); };
-  $m('mC').onclick = () => { $m('bColor').click(); const draw = () => { let h = '<h3>POWDER</h3><div style="font-size:12px;margin-bottom:6px">Tap several to mix: <b>'+curT().name+'</b></div>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left">'+t.cols.map(c => '<span class="sw" style="background:'+c+';width:16px;height:16px;margin:0 3px 0 0;display:inline-block;vertical-align:middle"></span>').join('')+' '+t.name+(selSet.includes(i)?'  ✓':'')+'</button>'; });
+  $m('mS').onclick = () => { $m('bColor').click(); };
+  $m('mC').onclick = () => { openPan(''); const draw = () => { let h = '<h3>POWDER</h3><div style="font-size:12px;margin-bottom:6px">Tap several to mix: <b>'+curT().name+'</b></div>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left">'+t.cols.map(c => '<span class="sw" style="background:'+c+';width:16px;height:16px;margin:0 3px 0 0;display:inline-block;vertical-align:middle"></span>').join('')+' '+t.name+(selSet.includes(i)?'  ✓':'')+'</button>'; });
     panIn.querySelectorAll('div.mx').forEach(e => e.remove()); panIn.insertAdjacentHTML('afterbegin', '<div class="mx">'+h+'</div>');
     panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { const i = +b.dataset.p, k = selSet.indexOf(i); if(k >= 0){ if(selSet.length > 1) selSet.splice(k,1); } else selSet.push(i); tIdx = selSet[0]; buildSel(); draw(); }); };
     draw(); };
