@@ -228,6 +228,10 @@ let drops = [], bubble = null, particles = [], poofs = [], shake = 0, loaded = f
 
 const key = { x: 0, y: 0, tx: 0, ty: 0, drag: false, bob: 0, w: 100, h: 100 };
 function keyStart(){ key.x = key.tx = W*0.5; const nb = nose.y + nose.h/2; key.y = key.ty = nb + H*0.13 - (TIP_FY-0.5)*key.h; }
+let powCv = null, keyAl = null;
+function keyPoint(){ if(!keyAl){ const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.drawImage(IMG.metal, 0, 0, 64, 64); keyAl = g.getImageData(0,0,64,64).data; }
+  for(let n=0;n<12;n++){ const u = Math.random(), v = Math.random(); if(keyAl[((Math.floor(v*63)*64)+Math.floor(u*63))*4+3] > 128) return { x: key.x - key.w/2 + u*key.w, y: key.y - key.h/2 + v*key.h }; }
+  return powAnchor(); }
 function keyTip(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (TIP_FX-0.5)*key.w, y: key.y + b + (TIP_FY-0.5)*key.h }; }
 function powAnchor(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (POW_FX-0.5)*key.w, y: key.y + b + (POW_FY-0.5)*key.h }; }
 
@@ -375,7 +379,7 @@ function loop(now){
   key.x += (key.tx-key.x)*k; key.y += (key.ty-key.y)*k;
   { const sp = Math.hypot(key.x-ox, key.y-oy);       /* en bougeant la clé, un peu de poudre retombe */
     const v = sp/Math.max(dt,0.001);                /* vitesse en px/s : doucement = la poudre reste, vite = elle tombe */
-    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.95, (v-420)/600)){ const pa = powAnchor(); disappointSound(); for(let q=0, nq=2+Math.floor(v/180); q<nq; q++) drops.push({ x: pa.x+(Math.random()-0.5)*key.w*0.14, y: pa.y+Math.random()*key.h*0.55, vx: (Math.random()-0.5)*(40+v*0.12), vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: pickCol() }); powder = Math.max(0, powder-0.12*(2+Math.floor(v/180))); } }
+    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.95, (v-420)/600)){ const pa = powAnchor(); disappointSound(); for(let q=0, nq=2+Math.floor(v/180); q<nq; q++){ const kp = keyPoint(); drops.push({ x: kp.x, y: kp.y, vx: (Math.random()-0.5)*(40+v*0.12), vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: pickCol() }); } powder = Math.max(0, powder-0.12*(2+Math.floor(v/180))); } }
   key.x = Math.max(key.w*0.3, Math.min(W-key.w*0.3, key.x));
   key.y = Math.max(key.h*0.5+nose.h*0.3, Math.min(H+key.h*0.15, key.y));
 
@@ -429,13 +433,18 @@ function draw(now){
   cx.drawImage(hImg, kx, ky, key.w, key.h);      /* la main, par-dessus */
   cx.imageSmoothingEnabled = true;
   cx.drawImage(mImg, kx, ky, key.w, key.h);      /* la clé (inchangée) */
-  if(powder > 0){                                   /* la poudre : petits pixels carrés de la couleur choisie */
-    const t = curT(), pa = powAnchor(), px = 3, len = key.h*0.62*Math.min(1, 0.25+powder/100*0.75), wd = key.w*0.07;
-    cx.strokeStyle = t.edge; cx.lineWidth = 0.6;
-    const nSq = Math.round(30 + powder*5);
+  if(powder > 0){                                   /* la poudre : seulement sur la clé (masque = forme de la clé) */
+    const t = curT(), px = 3, len = key.h*0.7*Math.min(1, 0.25+powder/100*0.75), wd = key.w*0.12, pa = powAnchor();
+    if(!powCv){ powCv = document.createElement('canvas'); }
+    if(powCv.width !== Math.ceil(key.w) || powCv.height !== Math.ceil(key.h)){ powCv.width = Math.ceil(key.w); powCv.height = Math.ceil(key.h); }
+    const pg = powCv.getContext('2d'); pg.clearRect(0,0,powCv.width,powCv.height); pg.globalCompositeOperation = 'source-over';
+    pg.strokeStyle = t.edge; pg.lineWidth = 0.6;
+    const nSq = Math.round(40 + powder*6), ox = pa.x - kx, oy = pa.y - ky;
     for(let i=0;i<nSq;i++){ const h1 = Math.sin(i*127.1+3.7)*43758.5453, h2 = Math.sin(i*311.7+1.3)*12345.678; const r1 = h1-Math.floor(h1), r2 = h2-Math.floor(h2);
-      const gx = Math.round((pa.x + (r1-0.5)*2*wd)/px)*px, gy = Math.round((pa.y + r2*len - 3)/px)*px;
-      cx.fillStyle = t.cols[i % t.cols.length]; cx.fillRect(gx, gy, px, px); cx.strokeRect(gx+0.3, gy+0.3, px-0.6, px-0.6); }
+      const gx = Math.round((ox + (r1-0.5)*2*wd)/px)*px, gy = Math.round((oy + r2*len - 3)/px)*px;
+      pg.fillStyle = t.cols[i % t.cols.length]; pg.fillRect(gx, gy, px, px); pg.strokeRect(gx+0.3, gy+0.3, px-0.6, px-0.6); }
+    pg.globalCompositeOperation = 'destination-in'; pg.drawImage(mImg, 0, 0, key.w, key.h);
+    cx.drawImage(powCv, kx, ky);
   }
   if(IMG.nail.complete && IMG.nail.naturalWidth){ cx.imageSmoothingEnabled = false; cx.drawImage(pixelize(IMG.nail, 46, 5, 'nail'), kx, ky, key.w, key.h); cx.imageSmoothingEnabled = true; }   /* ongle un peu plus clair et rosé */
 
@@ -464,7 +473,7 @@ requestAnimationFrame(loop);
   const $m = id => document.getElementById(id);
   $m('mK').onclick = () => { window.open('https://zzzzz-games.github.io/don/', '_blank', 'noopener'); };
   $m('mS').onclick = () => { $m('bColor').click(); };
-  $m('mC').onclick = () => { openPan(''); const draw = () => { let h = '<h3>POWDER</h3><div style="font-size:12px;margin-bottom:6px">Tap several to mix: <b>'+curT().name+'</b></div>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left">'+t.cols.map(c => '<span class="sw" style="background:'+c+';width:16px;height:16px;margin:0 3px 0 0;display:inline-block;vertical-align:middle"></span>').join('')+' '+t.name+(selSet.includes(i)?'  ✓':'')+'</button>'; });
+  $m('mC').onclick = () => { openPan(''); const draw = () => { let h = '<h3>POWDER</h3><div style="font-size:12px;margin-bottom:6px">Tap several to mix: <b>'+curT().name+'</b></div>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:flex;align-items:stretch;width:100%;text-align:left;padding:0;height:46px;margin:3px 0;font-size:19px;font-weight:bold;overflow:hidden">'+t.cols.map(c => '<span style="flex:0 0 46px;background:'+c+'"></span>').join('')+'<span style="flex:1;align-self:center;padding:0 10px">'+t.name+(selSet.includes(i)?' ✓':'')+'</span></button>'; });
     panIn.querySelectorAll('div.mx').forEach(e => e.remove()); panIn.insertAdjacentHTML('afterbegin', '<div class="mx">'+h+'</div>');
     panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { const i = +b.dataset.p, k = selSet.indexOf(i); if(k >= 0){ if(selSet.length > 1) selSet.splice(k,1); } else selSet.push(i); tIdx = selSet[0]; buildSel(); draw(); }); };
     draw(); };
