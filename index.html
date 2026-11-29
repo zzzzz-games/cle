@@ -88,7 +88,7 @@ function pixelize(src, tw, lv, id){
   const th = Math.max(1, Math.round(tw*src.height/src.width));
   const s = document.createElement('canvas'); s.width = tw; s.height = th; const sg = s.getContext('2d'); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; sg.drawImage(src, 0, 0, tw, th);
   const d = sg.getImageData(0, 0, tw, th), p = d.data, st = 255/(lv-1);
-  for(let i=0;i<p.length;i+=4){ if(p[i+3] < 110){ p[i+3] = 0; continue; } p[i+3] = 255; for(let k=0;k<3;k++) p[i+k] = Math.round(Math.round(p[i+k]/st)*st); }
+  for(let i=0;i<p.length;i+=4){ if(p[i+3] < 110){ p[i+3] = 0; continue; } p[i+3] = 255; const lm = 0.3*p[i]+0.59*p[i+1]+0.11*p[i+2], ql = Math.round(lm/st)*st, kf = ql/Math.max(lm,1); for(let k=0;k<3;k++) p[i+k] = Math.min(255, Math.round(p[i+k]*kf)); }
   sg.putImageData(d, 0, 0); pixCache[id] = s; return s;
 }
 function tinted(key, hex){
@@ -99,7 +99,7 @@ function tinted(key, hex){
   const r = parseInt(hex.substr(1,2),16), gg = parseInt(hex.substr(3,2),16), b = parseInt(hex.substr(5,2),16);
   g.fillStyle = 'rgb('+Math.min(255,r*1.22|0)+','+Math.min(255,gg*1.22|0)+','+Math.min(255,b*1.22|0)+')'; g.fillRect(0,0,c.width,c.height);
   g.globalCompositeOperation = 'destination-in'; g.drawImage(img,0,0);
-  const out = pixelize(c, key === 'nose' ? 40 : 46, 5, id); tintCache[id] = out; return out;
+  const out = pixelize(c, key === 'nose' ? 40 : 46, 6, id); tintCache[id] = out; return out;
 }
 
 /* ---- types de poudre ---- */
