@@ -54,7 +54,7 @@ function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2); W = window.inn
 window.addEventListener('resize', resize);
 
 /* ---- images (calques en niveaux de gris pour la peau, la clé reste telle quelle) ---- */
-const IMG = {}; for(const [k,f] of [['hand','2-main2.webp'],['metal','3-metal2.webp'],['nose','1-nose2.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; if(i.decode) i.decode().then(()=>{ for(const q in tintCache) delete tintCache[q]; }).catch(()=>{}); }
+const IMG = {}; for(const [k,f] of [['hand','2-main2.webp'],['metal','3-metal2.webp'],['nose','1-nose2.webp'],['nail','1-nail.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; if(i.decode) i.decode().then(()=>{ for(const q in tintCache) delete tintCache[q]; }).catch(()=>{}); }
 const HAND_RATIO = 1000/1162, NOSE_RATIO = 480/720;
 const TIP_FX = 0.678, TIP_FY = 0.172;   /* bout de la clé dans l'image main+clé */
 const POW_FX = 0.672, POW_FY = 0.205;    /* tas de poudre sur la lame */
@@ -282,6 +282,7 @@ function draw(now){
     cx.beginPath(); cx.ellipse(pa.x, pa.y, pr, pr*(0.3 + pile*0.08), 0, 0, 7); cx.fill(); cx.stroke();
   }
   cx.drawImage(hImg, kx, ky, key.w, key.h);      /* la main, par-dessus */
+  if(IMG.nail.complete && IMG.nail.naturalWidth) cx.drawImage(IMG.nail, kx, ky, key.w, key.h);   /* ongle un peu plus clair et rosé */
 
   for(const p of particles){ const t = p.t/p.dur; const x = p.x+(p.tx-p.x)*t, y = p.y+(p.ty-p.y)*t;
     cx.fillStyle = p.col; cx.beginPath(); cx.arc(x, y, 3.5*(1-t*0.5), 0, 7); cx.fill(); }
