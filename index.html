@@ -54,10 +54,10 @@ function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2); W = window.inn
 window.addEventListener('resize', resize);
 
 /* ---- images (calques en niveaux de gris pour la peau, la clé reste telle quelle) ---- */
-const IMG = {}; for(const [k,f] of [['hand','4-main.webp'],['metal','3-metal.webp'],['nose','1-nose.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; }
+const IMG = {}; for(const [k,f] of [['hand','4-main.webp'],['metal','5-metal.webp'],['nose','1-nose.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; }
 const HAND_RATIO = 1000/1162, NOSE_RATIO = 459/692;
-const TIP_FX = 0.379, TIP_FY = 0.0013;   /* bout de la clé dans l'image main+clé */
-const POW_FX = 0.379, POW_FY = 0.045;    /* tas de poudre sur la lame */
+const TIP_FX = 0.579, TIP_FY = 0.0773;   /* bout de la clé dans l'image main+clé */
+const POW_FX = 0.579, POW_FY = 0.1207;    /* tas de poudre sur la lame */
 const NOST = [ {fx:0.34, fy:0.867}, {fx:0.641, fy:0.867} ];
 
 /* ---- teintes de peau ---- */
