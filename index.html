@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>La Clé à Poudre</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#ffe9c9;font-family:sans-serif}
+  #c{display:block;touch-action:none}
+  .ui{position:fixed;z-index:5;font-family:sans-serif;user-select:none;-webkit-user-select:none}
+  #reload{right:10px;bottom:14px;font:bold 17px sans-serif;padding:14px 18px;border-radius:16px;border:3px solid #111;background:#ffd23f;color:#111;box-shadow:0 4px 0 #111;touch-action:manipulation}
+  #reload:active{transform:translateY(3px);box-shadow:0 1px 0 #111}
+  #sel{left:10px;top:10px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.85);border:3px solid #111;border-radius:16px;padding:8px}
+  .dot{width:28px;height:28px;border-radius:50%;border:3px solid #111;cursor:pointer;flex:none}
+  .dot.on{outline:4px solid #ff5d8f;outline-offset:2px}
+  #tname{position:fixed;left:10px;top:100px;font:bold 14px sans-serif;color:#111;background:rgba(255,255,255,.85);border:2px solid #111;border-radius:10px;padding:3px 8px;z-index:5}
+  #score{position:fixed;right:10px;top:10px;font:bold 13px sans-serif;color:#111;background:rgba(255,255,255,.85);border:3px solid #111;border-radius:14px;padding:8px 10px;z-index:5}
+  h1{position:fixed;top:66px;left:50%;transform:translateX(-50%);font:bold 20px sans-serif;color:#111;margin:0;z-index:4;white-space:nowrap;text-shadow:2px 2px 0 #fff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<h1>LA CLÉ À POUDRE</h1>
+<div id="sel" class="ui"></div>
+<div id="tname" class="ui"></div>
+<div id="score" class="ui">Nez servis : 0</div>
+<button id="reload" class="ui">Recharger la clé</button>
+<script>
+'use strict';
+/* La Clé à Poudre — mini-jeu : déplace la clé, fais sniffer la poudre par le nez, recharge. */
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2); W = window.innerWidth; H = window.innerHeight; cv.width = W*DPR; cv.height = H*DPR; cv.style.width = W+'px'; cv.style.height = H+'px'; cx.setTransform(DPR,0,0,DPR,0,0); placeNose(); }
+window.addEventListener('resize', resize);
+
+/* ---- types de poudre ---- */
+const TYPES = [
+  { name:'Sucre glace', col:'#ffffff', edge:'#cfcfcf', react:'Mmm, doux !',      face:'happy' },
+  { name:'Farine',      col:'#f3e2c2', edge:'#cbb27f', react:'Un bon nez de boulanger.', face:'happy' },
+  { name:'Cacao',       col:'#8a5a2b', edge:'#5e3a17', react:'Miam, chocolat !', face:'love' },
+  { name:'Curry',       col:'#e8b400', edge:'#a97e00', react:'Hmmm, exotique !', face:'happy' },
+  { name:'Menthe',      col:'#7ddb8a', edge:'#3f9e52', react:'Ça pique le nez !', face:'water' },
+  { name:'Piment',      col:'#e33e2b', edge:'#8f1d10', react:'ATCHOUM !!!',      face:'sneeze' },
+];
+let tIdx = 0;
+
+/* ---- état ---- */
+let powder = 100;          // 0..100
+let served = 0;            // clés entièrement sniffées
+let sniffing = false;      // le nez aspire en ce moment
+let sneezeT = 0;           // minuteur éternuement
+let bubble = null;         // {txt, t}
+let face = 'idle';         // expression du nez
+let faceT = 0;
+let particles = [];        // particules de poudre aspirées
+let poofs = [];            // petits nuages (recharge, éternuement)
+let shake = 0;
+
+/* ---- la clé ---- */
+const key = { x: 0, y: 0, tx: 0, ty: 0, drag: false, bob: 0 };
+function keyStart(){ key.x = key.tx = W*0.5; key.y = key.ty = H*0.42; }
+
+/* ---- le nez ---- */
+const nose = { x: 0, y: 0, s: 1, inhale: 0 };
+function placeNose(){ nose.x = W*0.5; nose.y = H*0.78; nose.s = Math.min(W, H)/420; if(!key.x) keyStart(); }
+function nostrils(){ const s = nose.s; return [ {x:nose.x-30*s, y:nose.y+48*s}, {x:nose.x+30*s, y:nose.y+48*s} ]; }
+
+/* ---- son (sniff synthétisé, sans fichier) ---- */
+let AC = null;
+function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC && AC.state==='suspended') AC.resume(); return AC; }
+function sniffSound(){ const ac = audio(); if(!ac) return;
+  const dur = 1.1, buf = ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){ const t=i/d.length; d[i]=(Math.random()*2-1)*Math.sin(Math.min(t*3.2,Math.PI)); }
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.1;
+  f.frequency.setValueAtTime(500, ac.currentTime); f.frequency.exponentialRampToValueAtTime(2600, ac.currentTime+dur);
+  const g = ac.createGain(); g.gain.setValueAtTime(0.9, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ac.currentTime+dur);
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+}
+function sneezeSound(){ const ac = audio(); if(!ac) return;
+  const dur = 0.45, buf = ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){ const t=i/d.length; d[i]=(Math.random()*2-1)*(1-t)*(1-t); }
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900;
+  const g = ac.createGain(); g.gain.value=1.0;
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+}
+
+/* ---- entrées tactiles / souris : la clé suit le doigt ---- */
+function pt(e){ const r = cv.getBoundingClientRect(); return { x:(e.clientX-r.left), y:(e.clientY-r.top) }; }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); const p = pt(e); key.drag = true; key.tx = p.x; key.ty = p.y; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if(!key.drag) return; const p = pt(e); key.tx = p.x; key.ty = p.y; });
+cv.addEventListener('pointerup',   e => { key.drag = false; });
+cv.addEventListener('pointercancel', () => { key.drag = false; });
+
+/* ---- bouton recharge ---- */
+document.getElementById('reload').addEventListener('click', () => {
+  audio(); powder = 100;
+  for(let i=0;i<14;i++) poofs.push({x:key.x+tipOff().x, y:key.y+tipOff().y, vx:(Math.random()-0.5)*3, vy:-Math.random()*3-1, r:4+Math.random()*6, t:0, col:TYPES[tIdx].col});
+});
+
+/* ---- sélecteur de poudre ---- */
+const sel = document.getElementById('sel'), tname = document.getElementById('tname');
+function buildSel(){ sel.innerHTML=''; TYPES.forEach((t,i)=>{ const b=document.createElement('div'); b.className='dot'+(i===tIdx?' on':''); b.style.background=t.col; b.title=t.name;
+  b.addEventListener('click', ()=>{ tIdx=i; buildSel(); tname.textContent='Poudre : '+TYPES[tIdx].name; }); sel.appendChild(b); }); tname.textContent='Poudre : '+TYPES[tIdx].name; }
+buildSel();
+
+/* ---- géométrie de la clé (dessinée horizontale, bout à droite) ---- */
+function tipOff(){ return { x: 95, y: 0 }; } // bout de la clé, en coords locales
+function keyTip(){ const o = tipOff(); return { x: key.x + o.x, y: key.y + o.y }; }
+
+/* ---- boucle ---- */
+let last = performance.now(), sniffedOnce = false, sniffAcc = 0;
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05); last = now;
+  /* clé : suit la cible avec inertie, petit flottement */
+  key.bob += dt*2.2;
+  const k = key.drag ? 0.45 : 0.08;
+  key.x += (key.tx-key.x)*k; key.y += (key.ty-key.y)*k;
+  key.x = Math.max(40, Math.min(W-140, key.x)); key.y = Math.max(90, Math.min(H-60, key.y));
+
+  /* le bout de la clé est-il sous une narine ? */
+  const tip = keyTip(); let near = null;
+  for(const n of nostrils()){ const dx = tip.x-n.x, dy = tip.y-n.y; if(dx*dx+dy*dy < Math.pow(70*nose.s+26,2)) { near = n; break; } }
+
+  if(near && powder > 0){
+    if(!sniffing){ sniffing = true; sniffSound(); }
+    sniffAcc += dt;
+    nose.inhale = Math.min(1, nose.inhale + dt*4);
+    const rate = 26; // points de poudre par seconde
+    const take = Math.min(powder, rate*dt); powder -= take;
+    /* particules aspirées vers la narine */
+    if(Math.random() < 0.9) particles.push({ x: tip.x+(Math.random()-0.5)*26, y: tip.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: TYPES[tIdx].col });
+    if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(TYPES[tIdx].react); setFace(TYPES[tIdx].face); }
+    if(powder <= 0){
+      powder = 0; sniffing = false; sniffAcc = 0; sniffedOnce = false;
+      served++; document.getElementById('score').textContent = 'Nez servis : '+served;
+      say('Plus rien ! Recharge la clé.');
+      if(TYPES[tIdx].face === 'sneeze'){ sneeze(); }
+    }
+  } else {
+    if(sniffing && powder > 0){ sniffing = false; sniffAcc = 0; sniffedOnce = false; if(faceT<=0) say('Hein ? Reviens là…'); }
+    nose.inhale = Math.max(0, nose.inhale - dt*3);
+  }
+
+  if(faceT > 0){ faceT -= dt; if(faceT <= 0) face = 'idle'; }
+  if(sneezeT > 0){ sneezeT -= dt; shake = sneezeT > 0 ? Math.sin(now*0.09)*6*sneezeT : 0; } else shake = 0;
+
+  for(const p of particles){ p.t += dt; }
+  particles = particles.filter(p => p.t < p.dur);
+  for(const p of poofs){ p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.05; }
+  poofs = poofs.filter(p => p.t < 0.8);
+
+  draw(now);
+  requestAnimationFrame(loop);
+}
+function say(txt){ bubble = { txt, t: 2.2 }; }
+function setFace(f){ face = f; faceT = 1.8; }
+function sneeze(){ sneezeT = 0.9; sneezeSound();
+  for(const n of nostrils()) for(let i=0;i<12;i++) poofs.push({x:n.x, y:n.y, vx:(Math.random()-0.5)*7, vy:Math.random()*3+1, r:5+Math.random()*7, t:0, col:TYPES[tIdx].col});
+}
+
+/* ---- dessin ---- */
+function draw(now){
+  cx.save(); cx.clearRect(0,0,W,H); cx.translate(shake, 0);
+  /* fond : papier + table */
+  cx.fillStyle = '#ffe9c9'; cx.fillRect(-20,-20,W+40,H+40);
+  cx.fillStyle = '#d9a05b'; cx.fillRect(-20, H*0.86, W+40, H*0.14+20);
+  cx.strokeStyle = '#111'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(0, H*0.86); cx.lineTo(W, H*0.86); cx.stroke();
+
+  drawNose(now);
+  drawKey(now);
+
+  /* particules */
+  for(const p of particles){ const t = p.t/p.dur; const x = p.x+(p.tx-p.x)*t, y = p.y+(p.ty-p.y)*t;
+    cx.fillStyle = p.col; cx.strokeStyle = '#111'; cx.lineWidth = 1.5;
+    cx.beginPath(); cx.arc(x, y, 3.5*(1-t*0.5), 0, 7); cx.fill(); cx.stroke(); }
+  /* poofs */
+  for(const p of poofs){ cx.globalAlpha = 1 - p.t/0.8; cx.fillStyle = p.col; cx.strokeStyle='#111'; cx.lineWidth=1.5;
+    cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); cx.stroke(); cx.globalAlpha = 1; }
+
+  /* bulle de dialogue */
+  if(bubble){ bubble.t -= 1/60; if(bubble.t <= 0) bubble = null; }
+  if(bubble){ const s = nose.s; const bx = nose.x, by = nose.y - 150*s - nose.inhale*10;
+    cx.font = 'bold 16px sans-serif'; const w = cx.measureText(bubble.txt).width + 28;
+    cx.fillStyle = '#fff'; cx.strokeStyle = '#111'; cx.lineWidth = 3;
+    roundRect(bx-w/2, by-30, w, 34, 14); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.moveTo(bx-8, by+3); cx.lineTo(bx+8, by+3); cx.lineTo(bx, by+16); cx.closePath(); cx.fill(); cx.stroke();
+    cx.fillStyle = '#111'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(bubble.txt, bx, by-13); }
+  cx.restore();
+}
+function roundRect(x,y,w,h,r){ cx.beginPath(); cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r); cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath(); }
+
+function drawKey(now){
+  const bobY = key.drag ? 0 : Math.sin(key.bob)*4;
+  cx.save(); cx.translate(key.x, key.y + bobY); cx.rotate(key.drag ? 0.06 : Math.sin(key.bob*0.7)*0.05);
+  /* anneau */
+  cx.lineWidth = 6; cx.strokeStyle = '#111'; cx.fillStyle = '#f7c948';
+  cx.beginPath(); cx.arc(-70, 0, 26, 0, 7); cx.fill(); cx.stroke();
+  cx.beginPath(); cx.arc(-70, 0, 12, 0, 7); cx.fillStyle = '#ffe9c9'; cx.fill(); cx.stroke();
+  /* tige */
+  cx.fillStyle = '#f7c948'; cx.strokeStyle = '#111'; cx.lineWidth = 5;
+  roundRect(-48, -9, 130, 18, 6); cx.fill(); cx.stroke();
+  /* dents */
+  cx.beginPath(); cx.rect(62, 9, 12, 16); cx.rect(80, 9, 12, 22); cx.fill(); cx.stroke();
+  /* poudre au bout : petit tas sur la tige entre les dents et le bout */
+  if(powder > 0){
+    const t = TYPES[tIdx], pile = Math.ceil(powder/12); // 1..9 grains empilés
+    cx.fillStyle = t.col; cx.strokeStyle = t.edge; cx.lineWidth = 1.5;
+    for(let i=0;i<pile*3;i++){ const gx = 66 + Math.random()*26, gy = -10 - Math.random()*(pile*2.4);
+      cx.beginPath(); cx.arc(gx, gy, 4.2, 0, 7); cx.fill(); cx.stroke(); }
+    cx.fillStyle = t.col; cx.strokeStyle = '#111'; cx.lineWidth = 2;
+    cx.beginPath(); cx.ellipse(79, -8, 20, 6 + pile*1.6, 0, Math.PI, 0); cx.fill(); cx.stroke();
+  }
+  cx.restore();
+}
+
+function drawNose(now){
+  const s = nose.s * (1 + nose.inhale*0.06);
+  cx.save(); cx.translate(nose.x, nose.y);
+  cx.lineWidth = 5; cx.strokeStyle = '#111';
+  /* moustache */
+  cx.fillStyle = '#5b3a1e';
+  cx.beginPath(); cx.ellipse(-42*s, 78*s, 34*s, 12*s, -0.15, 0, 7); cx.fill(); cx.stroke();
+  cx.beginPath(); cx.ellipse( 42*s, 78*s, 34*s, 12*s,  0.15, 0, 7); cx.fill(); cx.stroke();
+  /* nez : arête + bulbe */
+  const skin = face==='sneeze' && sneezeT>0 ? '#ff8a7a' : '#ffc7a3';
+  cx.fillStyle = skin;
+  roundRect(-24*s, -118*s, 48*s, 140*s, 22*s); cx.fill(); cx.stroke();
+  cx.beginPath(); cx.ellipse(0, 16*s, 58*s, 52*s, 0, 0, 7); cx.fill(); cx.stroke();
+  cx.beginPath(); cx.moveTo(-24*s, -20*s); cx.lineTo(24*s, -20*s); cx.strokeStyle = skin; cx.lineWidth = 4; cx.stroke(); cx.strokeStyle = '#111'; cx.lineWidth = 5;
+  /* narines (s'ouvrent en aspirant) */
+  const open = 1 + nose.inhale*0.9;
+  cx.fillStyle = '#3a1d12';
+  for(const nx of [-30, 30]){ cx.beginPath(); cx.ellipse(nx*s, 48*s, 12*s*open, 9*s*open, 0, 0, 7); cx.fill(); }
+  /* yeux */
+  const ey = -52*s;
+  for(const ex of [-34, 34]){
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(ex*s, ey, 15*s, 13*s, 0, 0, 7); cx.fill(); cx.stroke();
+    let px = 0, py = 0;
+    if(face==='happy'){ px = 0; py = 3; }
+    if(face==='love'){ /* cœurs */ cx.fillStyle='#e33e5b'; heart(ex*s, ey, 8*s); continue; }
+    if(face==='water'){ py = 5; }
+    if(face==='sneeze'){ /* yeux fermés > < */ cx.beginPath(); cx.moveTo(ex*s-8*s, ey-6*s); cx.lineTo(ex*s+8*s, ey+6*s); cx.moveTo(ex*s+8*s, ey-6*s); cx.lineTo(ex*s-8*s, ey+6*s); cx.stroke(); continue; }
+    cx.fillStyle = '#111'; cx.beginPath(); cx.arc(ex*s+px, ey+py*s*0.4, 5.5*s, 0, 7); cx.fill();
+  }
+  /* larmes (menthe) */
+  if(face==='water'){ cx.fillStyle = '#7ec8ff'; cx.beginPath(); cx.ellipse(-60*s, ey+20*s, 5*s, 9*s, 0, 0, 7); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.ellipse(60*s, ey+20*s, 5*s, 9*s, 0, 0, 7); cx.fill(); cx.stroke(); }
+  cx.restore();
+}
+function heart(x,y,s){ cx.save(); cx.translate(x,y); cx.scale(s/10, s/10);
+  cx.beginPath(); cx.moveTo(0,4); cx.bezierCurveTo(-10,-4,-6,-12,0,-6); cx.bezierCurveTo(6,-12,10,-4,0,4); cx.closePath(); cx.fill(); cx.restore(); }
+
+resize(); keyStart();
+requestAnimationFrame(loop);
+window.__cle = { get powder(){return powder}, get served(){return served}, get sniffing(){return sniffing}, key, nose, keyTip, setKey(x,y){key.tx=x;key.ty=y;key.x=x;key.y=y;}, setPowder(v){powder=v;}, setType(i){tIdx=i;buildSel();} };
+</script>
+<script>
+/* encart "une idee pour ameliorer le jeu ?" (module p42_feedback, GAME='cle'). Ecrit un commentaire anonyme (texte 3-300 car., sans lien, 1 toutes les 30 s par appareil, 1 toutes les 3 s au total cote serveur) dans Firebase /fb. Lecture impossible pour le public (reservee au proprietaire via la console Firebase). Aucune donnee personnelle envoyee : seulement le texte, le nom du jeu et l'heure. */
+(function () {
+  const DB = 'https://catharsis-jeu-default-rtdb.firebaseio.com', GAME = 'cle';
+  const st = document.createElement('style');
+  st.textContent = '#fbBtn{position:fixed;left:8px;bottom:8px;white-space:nowrap;z-index:9;font:bold 12px sans-serif;padding:6px 12px;background:rgba(0,0,0,.75);color:#fff;border:1px solid #fff;border-radius:14px;display:none;touch-action:manipulation}' +
+    '#fbBox{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.75);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding-top:8px}' +
+    '#fbBox>div{background:#000;color:#fff;border:2px solid #fff;border-radius:4px;padding:12px;width:min(92vw,420px);font-family:sans-serif}' +
+    '#fbBox h2{margin:0 0 6px;font-size:16px}#fbBox p{font-size:12px;color:#ccc;margin:4px 0}' +
+    '#fbBox textarea{box-sizing:border-box;width:100%;height:90px;font-size:15px;background:#111;color:#fff;border:2px solid #fff;border-radius:3px;padding:8px}' +
+    '#fbBox button{padding:10px;font-size:15px;font-weight:bold;background:#000;color:#fff;border:2px solid #fff;border-radius:3px;margin:6px 6px 0 0}#fbBox button.g{background:#14a33a}#fbBox .s{font-size:13px;color:#4cff6a;min-height:16px;margin-top:6px}';
+  document.head.appendChild(st);
+  const btn = document.createElement('button'); btn.id = 'fbBtn'; btn.textContent = 'Une idée pour améliorer le jeu ?'; document.body.appendChild(btn);
+  const box = document.createElement('div'); box.id = 'fbBox';
+  box.innerHTML = '<div><h2>Une idée pour améliorer le jeu ?</h2><p>Écris ton idée ou ce qui ne va pas. Anonyme : ne mets pas ton nom ni d\'infos personnelles. Pas de liens. 300 caractères max.</p>' +
+    '<textarea id="fbT" maxlength="300" placeholder="Ton commentaire…"></textarea><div class="s" id="fbS"></div><button class="g" id="fbSend">ENVOYER</button><button id="fbX">FERMER</button></div>';
+  document.body.appendChild(box);
+  const stop = e => e.stopPropagation();
+  for (const el of [btn, box]) for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'keypress']) el.addEventListener(ev, stop);
+  const S = m => { document.getElementById('fbS').textContent = m; };
+  btn.onclick = () => { box.style.display = 'flex'; S(''); };
+  document.getElementById('fbX').onclick = () => { box.style.display = 'none'; };
+  let busy = false;
+  document.getElementById('fbSend').onclick = async () => {
+    if (busy) return; const t = document.getElementById('fbT').value.trim();
+    if (t.length < 3) { S('Écris au moins quelques mots.'); return; }
+    if (/(https?:|www\.)/i.test(t)) { S('Pas de liens, merci.'); return; }
+    let last = 0; try { last = +localStorage.getItem('fbLast') || 0; } catch (e) { }
+    if (Date.now() - last < 30000) { S('Attends un peu avant de renvoyer un commentaire.'); return; }
+    busy = true; S('Envoi…');
+    try {
+      const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), body = { fl: { '.sv': 'timestamp' } }; body['fb/' + id] = { m: t.slice(0, 300), g: GAME, t: { '.sv': 'timestamp' } };
+      const r = await fetch(DB + '/.json', { method: 'PATCH', body: JSON.stringify(body) });
+      if (!r.ok) throw 0; try { localStorage.setItem('fbLast', String(Date.now())); } catch (e) { }
+      document.getElementById('fbT').value = ''; S('Merci ! Ton commentaire est envoyé.');
+    } catch (e) { S('Pas envoyé (réseau ou trop de messages en même temps). Réessaie dans un instant.'); }
+    busy = false;
+  };
+  setInterval(() => { btn.style.display = box.style.display !== 'flex' ? 'block' : 'none'; }, 300);
+})();
+</script>
+</body>
+</html>
