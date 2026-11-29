@@ -46,6 +46,8 @@
   @keyframes bl{50%{opacity:.15}} #menu button.rec .rd{animation:bl .6s infinite}
   #menu button{font-size:15px!important;letter-spacing:1px}
   #menu button .rd{display:inline-block;width:18px;height:18px;border-radius:50%;background:#d11;border:2px solid #600;vertical-align:middle}
+  #panIn{max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  #mixname{position:fixed;left:8px;top:52px;font:bold 12px 'Courier New',Courier,monospace;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;padding:3px 6px;z-index:5;max-width:48vw}
   #score{top:52px!important;right:8px!important;font:bold 12px 'Courier New',Courier,monospace!important;border-radius:0!important;border:2px solid #fff!important;padding:3px 6px!important}
   #yt{top:96px!important}
 </style>
@@ -57,7 +59,7 @@
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
 <div id="tools" class="ui"><button id="bColor" title="Color"></button><button id="bRec" title="Record your sniff">REC</button><button id="bMus" title="Music">♪</button></div>
-<div id="score" class="ui">Noses served: 0</div>
+<div id="score" class="ui">Noses served: 0</div><div id="mixname" class="ui"></div>
 <button id="reload" class="ui">Reload key</button>
 <div id="pan"><div id="panIn"></div></div>
 <iframe id="yt" allow="autoplay; encrypted-media" title="music"></iframe>
@@ -80,6 +82,15 @@ const NOST = [ {fx:0.31, fy:0.82}, {fx:0.69, fy:0.82} ];
 const SKINS = [['#f5d6c3','Very light'],['#efc4a1','Light'],['#e2a977','Medium light'],['#c98b5a','Tan'],['#a8693c','Olive'],['#8a4f2c','Brown'],['#63371f','Dark brown'],['#3f2314','Very dark']];
 let skinNose = 1, skinHand = 1;
 const tintCache = {};
+const pixCache = {};
+function pixelize(src, tw, lv, id){
+  if(pixCache[id]) return pixCache[id];
+  const th = Math.max(1, Math.round(tw*src.height/src.width));
+  const s = document.createElement('canvas'); s.width = tw; s.height = th; const sg = s.getContext('2d'); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; sg.drawImage(src, 0, 0, tw, th);
+  const d = sg.getImageData(0, 0, tw, th), p = d.data, st = 255/(lv-1);
+  for(let i=0;i<p.length;i+=4){ if(p[i+3] < 110){ p[i+3] = 0; continue; } p[i+3] = 255; for(let k=0;k<3;k++) p[i+k] = Math.round(Math.round(p[i+k]/st)*st); }
+  sg.putImageData(d, 0, 0); pixCache[id] = s; return s;
+}
 function tinted(key, hex){
   const id = key+hex; if(tintCache[id]) return tintCache[id];
   const img = IMG[key]; if(!img.complete || !img.naturalWidth) return null;
@@ -88,27 +99,128 @@ function tinted(key, hex){
   const r = parseInt(hex.substr(1,2),16), gg = parseInt(hex.substr(3,2),16), b = parseInt(hex.substr(5,2),16);
   g.fillStyle = 'rgb('+Math.min(255,r*1.22|0)+','+Math.min(255,gg*1.22|0)+','+Math.min(255,b*1.22|0)+')'; g.fillRect(0,0,c.width,c.height);
   g.globalCompositeOperation = 'destination-in'; g.drawImage(img,0,0);
-  tintCache[id] = c; return c;
+  const out = pixelize(c, key === 'nose' ? 40 : 46, 5, id); tintCache[id] = out; return out;
 }
 
 /* ---- types de poudre ---- */
 const TYPES = [
-  { name:'White', col:'#ffffff', edge:'#d0d0d0', react:'Mmm!' },
-  { name:'Off-white', col:'#f1ece0', edge:'#c9c1ae', react:'Fine and soft.' },
-  { name:'Beige', col:'#e3d2b0', edge:'#b8a57e', react:'Nice.' },
-  { name:'Pale yellow', col:'#f3e9a8', edge:'#c9bd6c', react:'Hmm, pale.' },
-  { name:'Yellow', col:'#e8c93a', edge:'#a98d12', react:'Hmm, warm!' },
-  { name:'Pink', col:'#efb9c4', edge:'#bf7f8c', react:'Rosy!' },
-  { name:'Light brown', col:'#b88a5a', edge:'#8a6035', react:'Earthy.' },
-  { name:'Brown', col:'#7a4a28', edge:'#52301a', react:'Rich!' },
-  { name:'Grey', col:'#9a9a9a', edge:'#6c6c6c', react:'Dusty.' },
-  { name:'Purple', col:'#8d5fb8', edge:'#5f3a85', react:'Strange...' },
-  { name:'Bluish', col:'#bcd8ee', edge:'#85a8c4', react:'Cool!' },
-  { name:'Green', col:'#6fbf6a', edge:'#3f8a3c', react:'Fresh!' },
-  { name:'Olive', col:'#7d8035', edge:'#565820', react:'Mossy.' },
-  { name:'Dark brown', col:'#2b1a10', edge:'#150a04', react:'Deep and dark.' },
+  { name:"Cocaïne", cols:["#ffffff", "#f1ece0", "#e3d2b0", "#efe6a0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Crack", cols:["#ffffff", "#e3d2b0", "#f3e9a8"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Amphétamine", cols:["#ffffff", "#e3d2b0", "#e8c93a", "#efb9c4"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Méthamphétamine", cols:["#ffffff", "#dcecf4", "#bcd8ee"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"MDMA", cols:["#ffffff", "#e3d2b0", "#7a4a28", "#f2a6b8", "#8d5fb8", "#9a9a9a"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"MDA", cols:["#ffffff", "#e3d2b0", "#7a4a28"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"MDEA", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"4-MMC", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"3-MMC", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2-MMC", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"4-MEC", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"NEP", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"α-PVP", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"MDPV", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Eutylone", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Pentedrone", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Hexedrone", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Naphyrone", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"U-47700", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Méthylone", cols:["#ffffff", "#e3d2b0", "#efe6a0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Fentanyl", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Carfentanil", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Héroïne", cols:["#ffffff", "#e3d2b0", "#9a9a9a", "#7a4a28"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Nitazènes", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Isotonitazène", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Protonitazène", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Métonitazène", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Oxycodone", cols:["#ffffff", "#f2a6b8", "#e8c93a"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Morphine", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Tramadol", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Kétamine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Eskétamine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"PCP", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"MXE", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DCK", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2-FDCK", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DMXE", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Diphenidine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Ephenidine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DXM", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"LSD", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DMT", cols:["#ffffff", "#e8c93a", "#e8903a", "#7a4a28"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"5-MeO-DMT", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Psilocybine", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Psilocine", cols:["#ffffff", "#e3d2b0", "#8a6a45"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"4-AcO-DMT", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"4-HO-MET", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"4-HO-MiPT", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-B", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-C", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-D", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-E", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-I", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-P", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-T-2", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"2C-T-7", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DOM", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DOB", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DOC", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"DOI", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"25I-NBOMe", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"25B-NBOMe", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"25C-NBOMe", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Alprazolam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Clonazépam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Lorazépam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Diazépam", cols:["#ffffff", "#e8c93a", "#5b8fd0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Bromazépam", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Flunitrazépam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Clonazolam", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Bromazolam", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Etizolam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Diclazépam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Flualprazolam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Nitrazolam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Pyrazolam", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Midazolam", cols:["#ffffff", "#e8c93a"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Phenibut", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Tianeptine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Prégabaline", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Gabapentine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Modafinil", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Méthylphénidate", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Caféine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Nicotine", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Kratom", cols:["#6fbf6a", "#7d8035", "#7a4a28"], col:"#6fbf6a", edge:"#4d854a" },
+  { name:"Khat", cols:["#6fbf6a", "#7a4a28"], col:"#6fbf6a", edge:"#4d854a" },
+  { name:"Cannabis", cols:["#6fbf6a", "#2f6b32", "#8d5fb8"], col:"#6fbf6a", edge:"#4d854a" },
+  { name:"THC isolé", cols:["#ffffff", "#f3e9a8"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"CBD", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"CBG", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"THCA", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"CBN", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"HHC", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"THCP", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Cannabinoïdes synthétiques", cols:["#ffffff", "#e3d2b0", "#7a4a28"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Salvia", cols:["#6fbf6a", "#7a4a28", "#1c1410"], col:"#6fbf6a", edge:"#4d854a" },
+  { name:"Ibogaïne", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Muscimol", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Kava", cols:["#e3d2b0", "#b88a5a"], col:"#e3d2b0", edge:"#9e937b" },
+  { name:"Yohimbine", cols:["#ffffff", "#e3d2b0"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Guarana", cols:["#7a4a28", "#e3d2b0"], col:"#7a4a28", edge:"#55331c" },
+  { name:"Datura", cols:["#6fbf6a", "#7a4a28"], col:"#6fbf6a", edge:"#4d854a" },
+  { name:"Belladone", cols:["#6fbf6a", "#7a4a28"], col:"#6fbf6a", edge:"#4d854a" },
+  { name:"Mandragore", cols:["#e3d2b0", "#7a4a28"], col:"#e3d2b0", edge:"#9e937b" },
+  { name:"Opium", cols:["#7a4a28", "#1c1410"], col:"#7a4a28", edge:"#55331c" },
+  { name:"Pentobarbital", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Phenobarbital", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Secobarbital", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Amobarbital", cols:["#ffffff"], col:"#ffffff", edge:"#b2b2b2" },
+  { name:"Thiopental", cols:["#ffffff", "#efe6a0"], col:"#ffffff", edge:"#b2b2b2" },
 ];
-let tIdx = 0;
+let tIdx = 0, selSet = [0];
+function curT(){ const L = selSet.map(i => TYPES[i]); const cols = []; L.forEach(x => x.cols.forEach(c => { if(!cols.includes(c)) cols.push(c); }));
+  const name = L.length <= 3 ? L.map(x => x.name).join(' + ') : L.slice(0,2).map(x => x.name).join(' + ')+' +'+(L.length-2);
+  return { name, col: cols[0], edge: L[0].edge, cols, react: L.length > 1 ? 'What a mix!' : 'Whoa!' }; }
+function pickCol(){ const c = curT().cols; return c[Math.floor(Math.random()*c.length)]; }
 
 /* ---- état ---- */
 let powder = 100, served = 0, sniffing = false, sneezeT = 0;
@@ -247,11 +359,10 @@ cv.addEventListener('pointercancel', () => { key.drag = false; });
 document.getElementById('reload').addEventListener('click', () => {
   audio(); powder = 100;
   const pa = powAnchor();
-  for(let i=0;i<14;i++) poofs.push({x:pa.x, y:pa.y, vx:(Math.random()-0.5)*3, vy:-Math.random()*3-1, r:4+Math.random()*6, t:0, col:TYPES[tIdx].col});
+  for(let i=0;i<14;i++) poofs.push({x:pa.x, y:pa.y, vx:(Math.random()-0.5)*3, vy:-Math.random()*3-1, r:4+Math.random()*6, t:0, col:pickCol()});
 });
 const sel = document.getElementById('sel'), tname = document.getElementById('tname');
-function buildSel(){ sel.innerHTML=''; TYPES.forEach((t,i)=>{ const b=document.createElement('div'); b.className='dot'+(i===tIdx?' on':''); b.style.background=t.col; b.title=t.name;
-  b.addEventListener('click', ()=>{ tIdx=i; buildSel(); tname.textContent='Powder: '+TYPES[tIdx].name; }); sel.appendChild(b); }); tname.textContent='Powder: '+TYPES[tIdx].name; }
+function buildSel(){ const n = curT().name; tname.textContent = 'Powder: '+n; const mn = document.getElementById('mixname'); if(mn) mn.textContent = n; }
 buildSel();
 
 /* ---- boucle ---- */
@@ -264,7 +375,7 @@ function loop(now){
   key.x += (key.tx-key.x)*k; key.y += (key.ty-key.y)*k;
   { const sp = Math.hypot(key.x-ox, key.y-oy);       /* en bougeant la clé, un peu de poudre retombe */
     const v = sp/Math.max(dt,0.001);                /* vitesse en px/s : doucement = la poudre reste, vite = elle tombe */
-    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.8, (v-420)/1200)){ const pa = powAnchor(); disappointSound(); drops.push({ x: pa.x+(Math.random()-0.5)*14, y: pa.y, vx: (Math.random()-0.5)*25, vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: TYPES[tIdx].col }); powder = Math.max(0, powder-0.5); } }
+    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.8, (v-420)/1200)){ const pa = powAnchor(); disappointSound(); for(let q=0, nq=1+Math.floor(v/600); q<nq; q++) drops.push({ x: pa.x+(Math.random()-0.5)*30, y: pa.y, vx: (Math.random()-0.5)*(40+v*0.12), vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: pickCol() }); powder = Math.max(0, powder-0.5); } }
   key.x = Math.max(key.w*0.3, Math.min(W-key.w*0.3, key.x));
   key.y = Math.max(key.h*0.5+nose.h*0.3, Math.min(H+key.h*0.15, key.y));
 
@@ -277,13 +388,12 @@ function loop(now){
     nose.inhale = Math.min(1, nose.inhale + dt*4);
     powder -= Math.min(powder, 26*dt);
     const pa = powAnchor();
-    if(Math.random() < 0.9) particles.push({ x: pa.x+(Math.random()-0.5)*18, y: pa.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: TYPES[tIdx].col });
-    if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(TYPES[tIdx].react); }
+    if(Math.random() < 0.9) particles.push({ x: pa.x+(Math.random()-0.5)*18, y: pa.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: pickCol() });
+    if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(curT().react); }
     if(powder <= 0){
       powder = 0; sniffing = false; sniffAcc = 0; sniffedOnce = false;
       served++; document.getElementById('score').textContent = 'Noses served: '+served;
       say('Out of powder! Reload the key.');
-      if(TYPES[tIdx].name === 'Chili'){ sneeze(); }
     }
   } else {
     if(sniffing && powder > 0){ sniffing = false; sniffAcc = 0; sniffedOnce = false; say('Hey? Come back…'); }
@@ -302,7 +412,7 @@ function loop(now){
 }
 function say(txt){ bubble = { txt, t: 2.2 }; }
 function sneeze(){ sneezeT = 0.9; sneezeSound();
-  for(const n of nostrils()) for(let i=0;i<12;i++) poofs.push({x:n.x, y:n.y, vx:(Math.random()-0.5)*7, vy:Math.random()*3+1, r:5+Math.random()*7, t:0, col:TYPES[tIdx].col});
+  for(const n of nostrils()) for(let i=0;i<12;i++) poofs.push({x:n.x, y:n.y, vx:(Math.random()-0.5)*7, vy:Math.random()*3+1, r:5+Math.random()*7, t:0, col:pickCol()});
 }
 
 function draw(now){
@@ -312,20 +422,22 @@ function draw(now){
   if(!nImg || !hImg || !mImg.naturalWidth){ cx.fillStyle = '#888'; cx.font = '16px sans-serif'; cx.textAlign = 'center'; cx.fillText('Loading…', W/2, H/2); cx.restore(); return; }
   loaded = true;
   const pl = sniffing ? Math.abs(Math.sin(sniffAcc*13)) : 0, ns = 1 + nose.inhale*0.05 + pl*0.035, nw = nose.w*ns*(1 - pl*0.025), nh = nose.h*ns;
+  cx.imageSmoothingEnabled = false;
   cx.drawImage(nImg, nose.x-nw/2, nose.y-nh/2, nw, nh);
 
   const bobY = key.drag ? 0 : Math.sin(key.bob)*3, kx = key.x-key.w/2, ky = key.y-key.h/2 + bobY;
   cx.drawImage(hImg, kx, ky, key.w, key.h);      /* la main, par-dessus */
+  cx.imageSmoothingEnabled = true;
   cx.drawImage(mImg, kx, ky, key.w, key.h);      /* la clé (inchangée) */
   if(powder > 0){                                   /* la poudre : petits pixels carrés de la couleur choisie */
-    const t = TYPES[tIdx], pa = powAnchor(), pile = Math.ceil(powder/12), pr = key.w*0.05, px = 3;
-    cx.fillStyle = t.col; cx.strokeStyle = t.edge; cx.lineWidth = 0.6;
+    const t = curT(), pa = powAnchor(), pile = Math.ceil(powder/8), pr = key.w*0.05, px = 3;
+    cx.strokeStyle = t.edge; cx.lineWidth = 0.6;
     const nSq = 10 + pile*7;
     for(let i=0;i<nSq;i++){ const h1 = Math.sin(i*127.1+3.7)*43758.5453, h2 = Math.sin(i*311.7+1.3)*12345.678; const r1 = h1-Math.floor(h1), r2 = h2-Math.floor(h2);
       const ang = r1*6.2832, rad = Math.sqrt(r2); const gx = Math.round((pa.x + Math.cos(ang)*rad*pr*1.3)/px)*px, gy = Math.round((pa.y - Math.abs(Math.sin(ang))*rad*(4+pile*1.6))/px)*px;
-      cx.fillRect(gx, gy, px, px); cx.strokeRect(gx+0.3, gy+0.3, px-0.6, px-0.6); }
+      cx.fillStyle = t.cols[i % t.cols.length]; cx.fillRect(gx, gy, px, px); cx.strokeRect(gx+0.3, gy+0.3, px-0.6, px-0.6); }
   }
-  if(IMG.nail.complete && IMG.nail.naturalWidth) cx.drawImage(IMG.nail, kx, ky, key.w, key.h);   /* ongle un peu plus clair et rosé */
+  if(IMG.nail.complete && IMG.nail.naturalWidth){ cx.imageSmoothingEnabled = false; cx.drawImage(pixelize(IMG.nail, 46, 5, 'nail'), kx, ky, key.w, key.h); cx.imageSmoothingEnabled = true; }   /* ongle un peu plus clair et rosé */
 
   for(const d of drops){ cx.globalAlpha = Math.min(1, d.life*2); cx.fillStyle = d.col; cx.fillRect(Math.round(d.x), Math.round(d.y), 3, 3); } cx.globalAlpha = 1;
   for(const p of particles){ const t = p.t/p.dur; const x = p.x+(p.tx-p.x)*t, y = p.y+(p.ty-p.y)*t;
@@ -351,8 +463,10 @@ requestAnimationFrame(loop);
 (function(){
   const $m = id => document.getElementById(id);
   $m('mK').onclick = () => { window.open('https://zzzzz-games.github.io/don/', '_blank', 'noopener'); };
-  $m('mC').onclick = () => { $m('bColor').click(); let h = '<h3>POWDER</h3>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left"><span class="sw" style="background:'+t.col+';width:20px;height:20px;margin:0 8px 0 0"></span>'+t.name+(i===tIdx?'  ✓':'')+'</button>'; });
-    panIn.insertAdjacentHTML('afterbegin', h); panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { tIdx = +b.dataset.p; buildSel(); pan.style.display = 'none'; }); };
+  $m('mC').onclick = () => { $m('bColor').click(); const draw = () => { let h = '<h3>POWDER</h3><div style="font-size:12px;margin-bottom:6px">Tap several to mix: <b>'+curT().name+'</b></div>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left">'+t.cols.map(c => '<span class="sw" style="background:'+c+';width:16px;height:16px;margin:0 3px 0 0;display:inline-block;vertical-align:middle"></span>').join('')+' '+t.name+(selSet.includes(i)?'  ✓':'')+'</button>'; });
+    panIn.querySelectorAll('div.mx').forEach(e => e.remove()); panIn.insertAdjacentHTML('afterbegin', '<div class="mx">'+h+'</div>');
+    panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { const i = +b.dataset.p, k = selSet.indexOf(i); if(k >= 0){ if(selSet.length > 1) selSet.splice(k,1); } else selSet.push(i); tIdx = selSet[0]; buildSel(); draw(); }); };
+    draw(); };
   { const btn = $m('mR'); let down = false;
     const inside = e => { const r = btn.getBoundingClientRect(); return e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom; };
     const end = (e, cancel) => { if(!down) return; down = false; recHold = false; if(cancel || (e && !inside(e))) recDiscard = true; if(mrec && mrec.state==='recording') mrec.stop(); };
