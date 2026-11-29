@@ -102,7 +102,7 @@ let tIdx = 0;
 
 /* ---- état ---- */
 let powder = 100, served = 0, sniffing = false, sneezeT = 0;
-let bubble = null, particles = [], poofs = [], shake = 0, loaded = false;
+let drops = [], bubble = null, particles = [], poofs = [], shake = 0, loaded = false;
 
 const key = { x: 0, y: 0, tx: 0, ty: 0, drag: false, bob: 0, w: 100, h: 100 };
 function keyStart(){ key.x = key.tx = W*0.5; const nb = nose.y + nose.h/2; key.y = key.ty = nb + H*0.13 - (TIP_FY-0.5)*key.h; }
@@ -121,8 +121,18 @@ function nostrils(){ const s = 1 + nose.inhale*0.05; return NOST.map(n => ({ x: 
 /* ---- audio ---- */
 let AC = null, musicGain = null, musicOn = true, recBuf = null;
 function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} if(AC){ startMusic(); loadRec(); } } if(AC && AC.state==='suspended') AC.resume(); return AC; }
+function disappointSound(){ const ac = audio(); if(!ac || ac.state!=='running') return; const now = ac.currentTime; if(now < (disappointSound.next||0)) return; disappointSound.next = now+1.2;
+  /* cri de rage : grave, saturé, rugueux */
+  const o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), sh = ac.createWaveShaper(), g = ac.createGain();
+  const c = new Float32Array(256); for(let i=0;i<256;i++){ const x = i/128-1; c[i] = Math.tanh(x*6); } sh.curve = c;
+  o.type = 'sawtooth'; o2.type = 'square'; lfo.type = 'square'; lfo.frequency.value = 38; lg.gain.value = 18; lfo.connect(lg); lg.connect(o.frequency);
+  f.type = 'bandpass'; f.frequency.setValueAtTime(700, now); f.frequency.linearRampToValueAtTime(1100, now+0.15); f.frequency.linearRampToValueAtTime(500, now+0.7); f.Q.value = 1.5;
+  o.frequency.setValueAtTime(95, now); o.frequency.linearRampToValueAtTime(140, now+0.1); o.frequency.exponentialRampToValueAtTime(70, now+0.7);
+  o2.frequency.setValueAtTime(48, now); o2.frequency.exponentialRampToValueAtTime(35, now+0.7);
+  g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.4, now+0.03); g.gain.setValueAtTime(0.35, now+0.4); g.gain.exponentialRampToValueAtTime(0.0001, now+0.75);
+  o.connect(sh); o2.connect(sh); sh.connect(f); f.connect(g); g.connect(ac.destination); o.start(now); o2.start(now); lfo.start(now); o.stop(now+0.8); o2.stop(now+0.8); lfo.stop(now+0.8); }
 function sniffSound(){ const ac = audio(); if(!ac) return;
-  if(recBuf){ const s = ac.createBufferSource(); s.buffer = recBuf; const g = ac.createGain(); g.gain.value = 1; s.connect(g); g.connect(ac.destination); s.start(); return; }
+  if(recBuf){ const s = ac.createBufferSource(); s.buffer = recBuf; const g = ac.createGain(); g.gain.value = 0.5; s.connect(g); g.connect(ac.destination); s.start(); return; }
   /* vraie inspiration nasale : souffle filtré qui monte, avec un peu de rugosité */
   const dur = 1.0, n = ac.sampleRate*dur|0, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); let lp = 0;
   for(let i=0;i<n;i++){ const t=i/n; const env = Math.pow(Math.sin(Math.min(1,t*1.15)*Math.PI*0.5),1.4)*(t>0.82?(1-t)/0.18:1);
@@ -130,7 +140,7 @@ function sniffSound(){ const ac = audio(); if(!ac) return;
   const src = ac.createBufferSource(); src.buffer = buf;
   const f = ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=0.9; f.frequency.setValueAtTime(900, ac.currentTime); f.frequency.linearRampToValueAtTime(2300, ac.currentTime+dur*0.85);
   const f2 = ac.createBiquadFilter(); f2.type='highpass'; f2.frequency.value=380;
-  const g = ac.createGain(); g.gain.value = 2.2;
+  const g = ac.createGain(); g.gain.value = 0.9;
   src.connect(f); f.connect(f2); f2.connect(g); g.connect(ac.destination); src.start();
 }
 function sneezeSound(){ const ac = audio(); if(!ac) return;
@@ -145,7 +155,7 @@ function sneezeSound(){ const ac = audio(); if(!ac) return;
 /* ---- fond sonore : techno étouffée, comme entendue depuis les toilettes d'une boîte (graves dominants, aigus coupés) ---- */
 let ytOn = false, nextT = 0, step = 0, schedId = null;
 function startMusic(){
-  musicGain = AC.createGain(); musicGain.gain.value = (musicOn && !ytOn) ? 0.9 : 0;
+  musicGain = AC.createGain(); musicGain.gain.value = (musicOn && !ytOn) ? 1.5 : 0;
   const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 230; lp.Q.value = 0.6;
   const lp2 = AC.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 300; lp2.Q.value = 0.4;
   musicGain.connect(lp); lp.connect(lp2); lp2.connect(AC.destination);
@@ -165,7 +175,7 @@ function playStep(s, t){
   if(s===4 || s===12){ const n = AC.sampleRate*0.15|0, b = AC.createBuffer(1,n,AC.sampleRate), d = b.getChannelData(0); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
     const src = AC.createBufferSource(); src.buffer = b; const f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=900; const g = AC.createGain(); g.gain.value=0.35; src.connect(f); f.connect(g); g.connect(musicGain); src.start(t); }
 }
-function applyMusic(){ if(musicGain) musicGain.gain.value = (musicOn && !ytOn) ? 0.9 : 0; const y = document.getElementById('yt'); if(ytOn){ y.style.display='block'; ytVol(); } else { y.style.display='none'; y.src=''; } }
+function applyMusic(){ if(musicGain) musicGain.gain.value = (musicOn && !ytOn) ? 1.5 : 0; const y = document.getElementById('yt'); if(ytOn){ y.style.display='block'; ytVol(); } else { y.style.display='none'; y.src=''; } }
 function ytId(u){ u = (u||'').trim(); let m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(u) ? u : null); }
 function ytVol(){ const y = document.getElementById('yt'); try{ y.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[25]}),'*'); }catch(e){} }
 function playYt(id){ const y = document.getElementById('yt'); ytOn = true; applyMusic();
@@ -174,17 +184,19 @@ function playYt(id){ const y = document.getElementById('yt'); ytOn = true; apply
 /* ---- enregistrement de ton propre sniff (reste dans ton navigateur, rien n'est envoyé) ---- */
 let mrec = null;
 function loadRec(){ try{ const s = localStorage.getItem('cleRec'); if(!s) return; fetch(s).then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(buf=>{ recBuf = buf; }).catch(()=>{}); }catch(e){} }
+let recHold = false, recDiscard = false, recT0 = 0;
+function pauseMusicForRec(on){ try{ if(musicGain) musicGain.gain.value = on ? 0 : ((musicOn && !ytOn) ? 1.5 : 0); if(ytOn){ document.getElementById('yt').contentWindow.postMessage(JSON.stringify({event:'command',func:on?'pauseVideo':'playVideo',args:[]}),'*'); } }catch(e){} }
 async function startRec(msgEl){
   if(!navigator.mediaDevices || !window.MediaRecorder){ msgEl.textContent = 'Your browser cannot record.'; return; }
   try{
-    const st = await navigator.mediaDevices.getUserMedia({audio:true}); const ch = []; mrec = new MediaRecorder(st);
+    const st = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); if(!recHold){ st.getTracks().forEach(x=>x.stop()); return; } const ch = []; mrec = new MediaRecorder(st);
     mrec.ondataavailable = e => { if(e.data && e.data.size) ch.push(e.data); };
-    mrec.onstop = async () => { st.getTracks().forEach(t=>t.stop()); document.getElementById('bRec').classList.remove('on'); const blob = new Blob(ch,{type:mrec.mimeType||'audio/webm'}); mrec = null;
+    mrec.onstop = async () => { st.getTracks().forEach(t=>t.stop()); document.getElementById('bRec').classList.remove('on'); const blob = new Blob(ch,{type:mrec.mimeType||'audio/webm'}); mrec = null; pauseMusicForRec(false); if(recDiscard || Date.now()-recT0 < 400){ recDiscard = false; return; }
       try{ const ac = audio(); recBuf = await ac.decodeAudioData(await blob.arrayBuffer()); msgEl.textContent = 'Your sniff is recorded. It replaces the sound.';
         const fr = new FileReader(); fr.onload = () => { try{ localStorage.setItem('cleRec', String(fr.result)); }catch(e){} }; fr.readAsDataURL(blob); }
       catch(e){ msgEl.textContent = 'Unreadable recording, try again.'; } };
-    mrec.start(); document.getElementById('bRec').classList.add('on'); msgEl.textContent = 'Recording… tap the red circle to stop'; setTimeout(()=>{ if(mrec && mrec.state==='recording') mrec.stop(); }, 8000);
-  }catch(e){ msgEl.textContent = 'Microphone denied or unavailable.'; }
+    pauseMusicForRec(true); recT0 = Date.now(); mrec.start(); document.getElementById('bRec').classList.add('on'); msgEl.textContent = 'Recording… release to stop'; setTimeout(()=>{ if(mrec && mrec.state==='recording') mrec.stop(); }, 10000);
+  }catch(e){ msgEl.textContent = 'Microphone denied or unavailable.'; pauseMusicForRec(false); }
 }
 
 /* ---- panneaux ---- */
@@ -201,7 +213,7 @@ document.getElementById('bColor').onclick = () => {
 try{ const s = (localStorage.getItem('cleSkin')||'').split(',').map(Number); if(s.length===2 && s[0]>=0 && s[1]>=0 && s[0]<SKINS.length && s[1]<SKINS.length){ skinNose = s[0]; skinHand = s[1]; } }catch(e){}
 document.getElementById('bRec').onclick = () => {
   audio();
-  openPan('<h3>Your own sniff</h3><p>Tap the red circle, sniff near the mic, tap again to stop. The sound stays in your browser, nothing is sent online.</p><button class="g" id="pRec">● REC</button><button id="pPlay">Listen</button><button id="pDel">Restore original sound</button><p id="pMsg">'+(recBuf?'A recorded sniff replaces the sound.':'Original sound.')+'</p>');
+  openPan('<h3>Your own sniff</h3><p>Hold the red circle, sniff near the mic, release to stop. The sound stays in your browser, nothing is sent online.</p><button class="g" id="pRec">● REC</button><button id="pPlay">Listen</button><button id="pDel">Restore original sound</button><p id="pMsg">'+(recBuf?'A recorded sniff replaces the sound.':'Original sound.')+'</p>');
   const m = document.getElementById('pMsg');
   document.getElementById('pRec').onclick = () => { if(mrec && mrec.state==='recording') mrec.stop(); else startRec(m); };
   document.getElementById('pPlay').onclick = () => sniffSound();
@@ -238,7 +250,11 @@ function loop(now){
   const dt = Math.min((now-last)/1000, 0.05); last = now;
   key.bob += dt*2.2;
   const k = key.drag ? 0.45 : 0.08;
+  const ox = key.x, oy = key.y;
   key.x += (key.tx-key.x)*k; key.y += (key.ty-key.y)*k;
+  { const sp = Math.hypot(key.x-ox, key.y-oy);       /* en bougeant la clé, un peu de poudre retombe */
+    const v = sp/Math.max(dt,0.001);                /* vitesse en px/s : doucement = la poudre reste, vite = elle tombe */
+    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.8, (v-420)/1200)){ const pa = powAnchor(); disappointSound(); drops.push({ x: pa.x+(Math.random()-0.5)*14, y: pa.y, vx: (Math.random()-0.5)*25, vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: TYPES[tIdx].col }); powder = Math.max(0, powder-0.5); } }
   key.x = Math.max(key.w*0.3, Math.min(W-key.w*0.3, key.x));
   key.y = Math.max(key.h*0.5+nose.h*0.3, Math.min(H+key.h*0.15, key.y));
 
@@ -267,6 +283,8 @@ function loop(now){
   if(sneezeT > 0){ sneezeT -= dt; shake = sneezeT > 0 ? Math.sin(now*0.09)*6*sneezeT : 0; } else shake = 0;
   for(const p of particles){ p.t += dt; }
   particles = particles.filter(p => p.t < p.dur);
+  for(const d of drops){ d.vy += 700*dt; d.x += d.vx*dt; d.y += d.vy*dt; d.life -= dt; }
+  drops = drops.filter(d => d.life > 0 && d.y < H+10);
   for(const p of poofs){ p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.05; }
   poofs = poofs.filter(p => p.t < 0.8);
   draw(now);
@@ -289,18 +307,20 @@ function draw(now){
   const bobY = key.drag ? 0 : Math.sin(key.bob)*3, kx = key.x-key.w/2, ky = key.y-key.h/2 + bobY;
   cx.drawImage(hImg, kx, ky, key.w, key.h);      /* la main, par-dessus */
   cx.drawImage(mImg, kx, ky, key.w, key.h);      /* la clé (inchangée) */
-  if(powder > 0){                                   /* la poudre, sur la lame, sous les doigts */
-    const t = TYPES[tIdx], pa = powAnchor(), pile = Math.ceil(powder/12), pr = key.w*0.05;
-    cx.fillStyle = t.col; cx.strokeStyle = t.edge; cx.lineWidth = 1.2;
-    for(let i=0;i<pile*3;i++){ const gx = pa.x + (Math.random()-0.5)*pr*1.8, gy = pa.y + (Math.random()-0.5)*pr*1.4 - Math.random()*pile*1.4;
-      cx.beginPath(); cx.arc(gx, gy, 2.8, 0, 7); cx.fill(); cx.stroke(); }
-    cx.beginPath(); cx.ellipse(pa.x, pa.y, pr, pr*(0.3 + pile*0.08), 0, 0, 7); cx.fill(); cx.stroke();
+  if(powder > 0){                                   /* la poudre : petits pixels carrés de la couleur choisie */
+    const t = TYPES[tIdx], pa = powAnchor(), pile = Math.ceil(powder/12), pr = key.w*0.05, px = 3;
+    cx.fillStyle = t.col; cx.strokeStyle = t.edge; cx.lineWidth = 0.6;
+    const nSq = 10 + pile*7;
+    for(let i=0;i<nSq;i++){ const h1 = Math.sin(i*127.1+3.7)*43758.5453, h2 = Math.sin(i*311.7+1.3)*12345.678; const r1 = h1-Math.floor(h1), r2 = h2-Math.floor(h2);
+      const ang = r1*6.2832, rad = Math.sqrt(r2); const gx = Math.round((pa.x + Math.cos(ang)*rad*pr*1.3)/px)*px, gy = Math.round((pa.y - Math.abs(Math.sin(ang))*rad*(4+pile*1.6))/px)*px;
+      cx.fillRect(gx, gy, px, px); cx.strokeRect(gx+0.3, gy+0.3, px-0.6, px-0.6); }
   }
   if(IMG.nail.complete && IMG.nail.naturalWidth) cx.drawImage(IMG.nail, kx, ky, key.w, key.h);   /* ongle un peu plus clair et rosé */
 
+  for(const d of drops){ cx.globalAlpha = Math.min(1, d.life*2); cx.fillStyle = d.col; cx.fillRect(Math.round(d.x), Math.round(d.y), 3, 3); } cx.globalAlpha = 1;
   for(const p of particles){ const t = p.t/p.dur; const x = p.x+(p.tx-p.x)*t, y = p.y+(p.ty-p.y)*t;
-    cx.fillStyle = p.col; cx.beginPath(); cx.arc(x, y, 3.5*(1-t*0.5), 0, 7); cx.fill(); }
-  for(const p of poofs){ cx.globalAlpha = 1 - p.t/0.8; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); cx.globalAlpha = 1; }
+    cx.fillStyle = p.col; { const s = Math.max(2, Math.round(4*(1-t*0.5))); cx.fillRect(Math.round(x), Math.round(y), s, s); } }
+  for(const p of poofs){ cx.globalAlpha = 1 - p.t/0.8; cx.fillStyle = p.col; { const s = Math.round(p.r*1.2/3)*3||3; cx.fillRect(Math.round(p.x), Math.round(p.y), s, s); } cx.globalAlpha = 1; }
 
   if(bubble){ bubble.t -= 1/60; if(bubble.t <= 0) bubble = null; }
   if(bubble){ const bx = nose.x, by = nose.y + nose.h/2 + 30;
@@ -322,7 +342,14 @@ requestAnimationFrame(loop);
   const $m = id => document.getElementById(id);
   $m('mC').onclick = () => { $m('bColor').click(); let h = '<h3>POWDER</h3>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left"><span class="sw" style="background:'+t.col+';width:20px;height:20px;margin:0 8px 0 0"></span>'+t.name+(i===tIdx?'  ✓':'')+'</button>'; });
     panIn.insertAdjacentHTML('afterbegin', h); panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { tIdx = +b.dataset.p; buildSel(); pan.style.display = 'none'; }); };
-  $m('mR').onclick = () => { audio(); if(mrec && mrec.state==='recording') mrec.stop(); else startRec({}); };
+  { const btn = $m('mR'); let down = false;
+    const inside = e => { const r = btn.getBoundingClientRect(); return e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom; };
+    const end = (e, cancel) => { if(!down) return; down = false; recHold = false; if(cancel || (e && !inside(e))) recDiscard = true; if(mrec && mrec.state==='recording') mrec.stop(); };
+    btn.style.touchAction = 'none'; btn.addEventListener('contextmenu', e => e.preventDefault());
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); if(down) return; down = true; recHold = true; recDiscard = false; try{ btn.setPointerCapture(e.pointerId); }catch(x){} audio(); startRec({}); });
+    btn.addEventListener('pointerup', e => end(e, false));
+    btn.addEventListener('pointercancel', e => end(e, true));
+    btn.addEventListener('lostpointercapture', e => end(e, false)); }
   $m('mM').onclick = () => $m('bMus').click();
   new MutationObserver(() => $m('mR').classList.toggle('rec', $m('bRec').classList.contains('on'))).observe($m('bRec'), {attributes:true, attributeFilter:['class']});
 })();
