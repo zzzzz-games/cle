@@ -32,10 +32,24 @@
   #credit{position:fixed;left:8px;bottom:6px;font:10px sans-serif;color:#666;z-index:4;max-width:60vw}
   h1{position:fixed;top:14px;left:50%;transform:translateX(-50%);font:bold 19px sans-serif;color:#fff;margin:0;z-index:4;white-space:nowrap;text-shadow:0 0 12px #000}
   #yt{position:fixed;right:8px;top:62px;width:96px;height:54px;z-index:2;opacity:.35;filter:blur(2px);pointer-events:none;border:0;display:none}
+  #sel,#tname,#tools,h1{display:none!important}
+  #sel{left:4px!important;top:46px!important;gap:4px!important;background:none!important;border:0!important;padding:0!important;border-radius:0!important}
+  #sel::before{content:'COLOR';font:bold 11px 'Courier New',Courier,monospace;color:#000;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;padding:6px 6px;margin-right:2px}
+  #sel .dot{width:28px;height:28px;border-radius:0!important;border:2px solid;border-color:#fff #404040 #404040 #fff}
+  #sel .dot.on{outline:3px solid #ff5d8f;outline-offset:0}
+  #menu{left:0;right:0;top:0;display:flex;gap:3px;padding:4px;background:#000;border-bottom:2px solid #c0c0c0;box-sizing:border-box}
+  #menu button{flex:1 1 0;min-width:0;height:38px;padding:0 1px;font:bold 10px 'Courier New',Courier,monospace;letter-spacing:0;text-transform:uppercase;color:#000;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;touch-action:manipulation;white-space:nowrap;overflow:hidden}
+  #menu button:active,#menu button.on{border-color:#404040 #fff #fff #404040;background:#a8a8a8}
+  #menu button.rec{background:#e05050}
+  #menu button{font-size:15px!important;letter-spacing:1px}
+  #menu button .rd{display:inline-block;width:18px;height:18px;border-radius:50%;background:#d11;border:2px solid #600;vertical-align:middle}
+  #score{top:52px!important;right:8px!important;font:bold 12px 'Courier New',Courier,monospace!important;border-radius:0!important;border:2px solid #c0c0c0!important;padding:3px 6px!important}
+  #yt{top:96px!important}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="menu" class="ui"><button id="mC">COLOR</button><button id="mM">MUSIC</button><button id="mR" title="REC"><span class="rd"></span></button></div>
 <h1>LA CLÉ À POUDRE</h1>
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
@@ -53,7 +67,7 @@ function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2); W = window.inn
 window.addEventListener('resize', resize);
 
 /* ---- images (calques en niveaux de gris pour la peau, la clé reste telle quelle) ---- */
-const IMG = {}; for(const [k,f] of [['hand','4-hand3.webp'],['metal','5-key3.webp'],['nose','7-nose3.webp'],['nail','6-nail3.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; if(i.decode) i.decode().then(()=>{ for(const q in tintCache) delete tintCache[q]; }).catch(()=>{}); }
+const IMG = {}; for(const [k,f] of [['hand','4-hand3.webp'],['metal','5-key3.webp'],['nose','1-nose4.webp'],['nail','6-nail3.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; if(i.decode) i.decode().then(()=>{ for(const q in tintCache) delete tintCache[q]; }).catch(()=>{}); }
 const HAND_RATIO = 660/1039, NOSE_RATIO = 520/640;
 const TIP_FX = 0.6727, TIP_FY = 0.0115;   /* bout de la clé dans l'image main+clé */
 const POW_FX = 0.679, POW_FY = 0.044;    /* tas de poudre sur la lame */
@@ -90,7 +104,7 @@ let powder = 100, served = 0, sniffing = false, sneezeT = 0;
 let bubble = null, particles = [], poofs = [], shake = 0, loaded = false;
 
 const key = { x: 0, y: 0, tx: 0, ty: 0, drag: false, bob: 0, w: 100, h: 100 };
-function keyStart(){ key.x = key.tx = W*0.5; key.y = key.ty = H*0.80; }
+function keyStart(){ key.x = key.tx = W*0.5; const nb = nose.y + nose.h/2; key.y = key.ty = nb + H*0.13 - (TIP_FY-0.5)*key.h; }
 function keyTip(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (TIP_FX-0.5)*key.w, y: key.y + b + (TIP_FY-0.5)*key.h }; }
 function powAnchor(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (POW_FX-0.5)*key.w, y: key.y + b + (POW_FY-0.5)*key.h }; }
 
@@ -98,7 +112,7 @@ const nose = { x: 0, y: 0, w: 100, h: 100, inhale: 0 };
 function layout(){
   key.h = Math.min(H*0.72, W*1.6); key.w = key.h*HAND_RATIO;
   nose.w = Math.min(W*0.55, 260); nose.h = nose.w/NOSE_RATIO;
-  nose.x = W*0.5; nose.y = Math.max(H*0.06, 52) + nose.h/2;
+  nose.x = W*0.5; nose.y = 56 + H*0.045 + nose.h/2;
   if(!key.x) keyStart();
 }
 function nostrils(){ const s = 1 + nose.inhale*0.05; return NOST.map(n => ({ x: nose.x + (n.fx-0.5)*nose.w*s, y: nose.y + (n.fy-0.5)*nose.h*s })); }
@@ -179,7 +193,7 @@ for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','
 function openPan(html){ panIn.innerHTML = html + '<button id="pX">Fermer</button>'; pan.style.display = 'flex'; document.getElementById('pX').onclick = () => { pan.style.display = 'none'; }; }
 function swRow(title, which){ let h = '<p>'+title+'</p>'; SKINS.forEach((s,i)=>{ h += '<span class="sw'+((which==='n'?skinNose:skinHand)===i?' on':'')+'" data-w="'+which+'" data-i="'+i+'" style="background:'+s[0]+'" title="'+s[1]+'"></span>'; }); return h; }
 document.getElementById('bColor').onclick = () => {
-  openPan('<h3>Couleurs</h3>'+swRow('Nez','n')+swRow('Main','h')+'<p>La clé ne change pas. La poudre se choisit avec les ronds en haut.</p>');
+  openPan('<h3>COLOR</h3>'+swRow('NOSE','n')+swRow('HAND','h')+'<p>La clé ne change pas. La poudre se choisit dans POUDRE.</p>');
   panIn.querySelectorAll('.sw').forEach(el => el.onclick = () => { const i = +el.dataset.i; if(el.dataset.w==='n') skinNose = i; else skinHand = i;
     panIn.querySelectorAll('.sw[data-w="'+el.dataset.w+'"]').forEach(x=>x.classList.remove('on')); el.classList.add('on'); try{ localStorage.setItem('cleSkin', skinNose+','+skinHand); }catch(e){} });
 };
@@ -301,6 +315,16 @@ function roundRect(x,y,w,h,r){ cx.beginPath(); cx.moveTo(x+r,y); cx.arcTo(x+w,y,
 resize();
 Promise.all(Object.values(IMG).map(i => new Promise(r => { if(i.complete) r(); else { i.onload = r; i.onerror = r; } }))).then(() => { keyStart(); });
 requestAnimationFrame(loop);
+
+/* ---- menu rétro (cases cliquables) ---- */
+(function(){
+  const $m = id => document.getElementById(id);
+  $m('mC').onclick = () => { $m('bColor').click(); let h = '<h3>POWDER</h3>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left"><span class="sw" style="background:'+t.col+';width:20px;height:20px;margin:0 8px 0 0"></span>'+t.name+(i===tIdx?'  ✓':'')+'</button>'; });
+    panIn.insertAdjacentHTML('afterbegin', h); panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { tIdx = +b.dataset.p; buildSel(); pan.style.display = 'none'; }); };
+  $m('mR').onclick = () => $m('bRec').click();
+  $m('mM').onclick = () => $m('bMus').click();
+  new MutationObserver(() => $m('mR').classList.toggle('rec', $m('bRec').classList.contains('on'))).observe($m('bRec'), {attributes:true, attributeFilter:['class']});
+})();
 window.__cle = { get powder(){return powder}, get served(){return served}, get sniffing(){return sniffing}, get loaded(){return loaded}, key, nose, keyTip, nostrils, setKey(x,y){key.tx=x;key.ty=y;key.x=x;key.y=y;}, setPowder(v){powder=v;}, setType(i){tIdx=i;buildSel();} };
 </script>
 <script>
