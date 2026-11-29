@@ -375,7 +375,7 @@ function loop(now){
   key.x += (key.tx-key.x)*k; key.y += (key.ty-key.y)*k;
   { const sp = Math.hypot(key.x-ox, key.y-oy);       /* en bougeant la clé, un peu de poudre retombe */
     const v = sp/Math.max(dt,0.001);                /* vitesse en px/s : doucement = la poudre reste, vite = elle tombe */
-    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.8, (v-420)/1200)){ const pa = powAnchor(); disappointSound(); for(let q=0, nq=1+Math.floor(v/600); q<nq; q++) drops.push({ x: pa.x+(Math.random()-0.5)*30, y: pa.y, vx: (Math.random()-0.5)*(40+v*0.12), vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: pickCol() }); powder = Math.max(0, powder-0.5); } }
+    if(v > 420 && powder > 0 && !sniffing && Math.random() < Math.min(0.95, (v-420)/600)){ const pa = powAnchor(); disappointSound(); for(let q=0, nq=2+Math.floor(v/180); q<nq; q++) drops.push({ x: pa.x+(Math.random()-0.5)*key.w*0.14, y: pa.y+Math.random()*key.h*0.55, vx: (Math.random()-0.5)*(40+v*0.12), vy: 10+Math.random()*30, life: 0.8+Math.random()*0.5, col: pickCol() }); powder = Math.max(0, powder-0.12*(2+Math.floor(v/180))); } }
   key.x = Math.max(key.w*0.3, Math.min(W-key.w*0.3, key.x));
   key.y = Math.max(key.h*0.5+nose.h*0.3, Math.min(H+key.h*0.15, key.y));
 
@@ -430,11 +430,11 @@ function draw(now){
   cx.imageSmoothingEnabled = true;
   cx.drawImage(mImg, kx, ky, key.w, key.h);      /* la clé (inchangée) */
   if(powder > 0){                                   /* la poudre : petits pixels carrés de la couleur choisie */
-    const t = curT(), pa = powAnchor(), pile = Math.ceil(powder/8), pr = key.w*0.05, px = 3;
+    const t = curT(), pa = powAnchor(), px = 3, len = key.h*0.62*Math.min(1, 0.25+powder/100*0.75), wd = key.w*0.07;
     cx.strokeStyle = t.edge; cx.lineWidth = 0.6;
-    const nSq = 10 + pile*7;
+    const nSq = Math.round(30 + powder*5);
     for(let i=0;i<nSq;i++){ const h1 = Math.sin(i*127.1+3.7)*43758.5453, h2 = Math.sin(i*311.7+1.3)*12345.678; const r1 = h1-Math.floor(h1), r2 = h2-Math.floor(h2);
-      const ang = r1*6.2832, rad = Math.sqrt(r2); const gx = Math.round((pa.x + Math.cos(ang)*rad*pr*1.3)/px)*px, gy = Math.round((pa.y - Math.abs(Math.sin(ang))*rad*(4+pile*1.6))/px)*px;
+      const gx = Math.round((pa.x + (r1-0.5)*2*wd)/px)*px, gy = Math.round((pa.y + r2*len - 3)/px)*px;
       cx.fillStyle = t.cols[i % t.cols.length]; cx.fillRect(gx, gy, px, px); cx.strokeRect(gx+0.3, gy+0.3, px-0.6, px-0.6); }
   }
   if(IMG.nail.complete && IMG.nail.naturalWidth){ cx.imageSmoothingEnabled = false; cx.drawImage(pixelize(IMG.nail, 46, 5, 'nail'), kx, ky, key.w, key.h); cx.imageSmoothingEnabled = true; }   /* ongle un peu plus clair et rosé */
