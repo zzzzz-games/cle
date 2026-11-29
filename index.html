@@ -54,11 +54,11 @@ function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2); W = window.inn
 window.addEventListener('resize', resize);
 
 /* ---- images (calques en niveaux de gris pour la peau, la clé reste telle quelle) ---- */
-const IMG = {}; for(const [k,f] of [['hand','4-main.webp'],['metal','5-metal.webp'],['nose','1-nose.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; }
-const HAND_RATIO = 1000/1162, NOSE_RATIO = 459/692;
-const TIP_FX = 0.579, TIP_FY = 0.0773;   /* bout de la clé dans l'image main+clé */
-const POW_FX = 0.579, POW_FY = 0.1207;    /* tas de poudre sur la lame */
-const NOST = [ {fx:0.34, fy:0.867}, {fx:0.641, fy:0.867} ];
+const IMG = {}; for(const [k,f] of [['hand','2-main2.webp'],['metal','3-metal2.webp'],['nose','1-nose2.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; if(i.decode) i.decode().then(()=>{ for(const q in tintCache) delete tintCache[q]; }).catch(()=>{}); }
+const HAND_RATIO = 1000/1162, NOSE_RATIO = 480/720;
+const TIP_FX = 0.678, TIP_FY = 0.172;   /* bout de la clé dans l'image main+clé */
+const POW_FX = 0.672, POW_FY = 0.205;    /* tas de poudre sur la lame */
+const NOST = [ {fx:0.35, fy:0.905}, {fx:0.65, fy:0.905} ];
 
 /* ---- teintes de peau ---- */
 const SKINS = [['#f5d6c3','Très clair'],['#efc4a1','Clair'],['#e2a977','Moyen clair'],['#c98b5a','Hâlé'],['#a8693c','Mat'],['#8a4f2c','Brun'],['#63371f','Brun foncé'],['#3f2314','Très foncé']];
@@ -66,7 +66,7 @@ let skinNose = 1, skinHand = 1;
 const tintCache = {};
 function tinted(key, hex){
   const id = key+hex; if(tintCache[id]) return tintCache[id];
-  const img = IMG[key]; if(!img.naturalWidth) return null;
+  const img = IMG[key]; if(!img.complete || !img.naturalWidth) return null;
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d');
   g.drawImage(img,0,0); g.globalCompositeOperation = 'multiply';
   const r = parseInt(hex.substr(1,2),16), gg = parseInt(hex.substr(3,2),16), b = parseInt(hex.substr(5,2),16);
