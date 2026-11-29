@@ -16,8 +16,22 @@
   .dot.on{outline:4px solid #ff5d8f;outline-offset:2px}
   #tname{position:fixed;left:10px;top:100px;font:bold 14px sans-serif;color:#fff;background:rgba(15,15,15,.85);border:2px solid #eee;border-radius:10px;padding:3px 8px;z-index:5}
   #score{position:fixed;right:10px;top:10px;font:bold 13px sans-serif;color:#fff;background:rgba(15,15,15,.85);border:3px solid #eee;border-radius:14px;padding:8px 10px;z-index:5}
-  #credit{position:fixed;left:8px;bottom:6px;font:10px sans-serif;color:#666;z-index:4}
+  #tools{left:10px;top:140px;display:flex;flex-direction:column;gap:8px}
+  #tools button{width:44px;height:44px;box-sizing:border-box;border:3px solid #eee;border-radius:10px;background:rgba(15,15,15,.85);color:#fff;font:bold 13px sans-serif;padding:0;touch-action:manipulation}
+  #bColor{background:linear-gradient(135deg,#f6d3b8 0 50%,#7a4a2c 50% 100%)!important}
+  #bRec.on{background:#c0262d!important}
+  #bMus.off{opacity:.5}
+  #pan{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding-top:60px}
+  #pan>div{background:#000;color:#fff;border:2px solid #fff;border-radius:6px;padding:12px;width:min(92vw,380px);font-size:14px}
+  #pan h3{margin:0 0 8px;font-size:15px} #pan p{font-size:12px;color:#ccc;margin:6px 0}
+  .sw{display:inline-block;width:34px;height:34px;border-radius:8px;border:3px solid #888;margin:3px;vertical-align:middle}
+  .sw.on{border-color:#fff;outline:3px solid #ff5d8f}
+  #pan button,#pan input{font-size:15px;padding:9px;border-radius:5px;border:2px solid #fff;background:#111;color:#fff;margin:4px 4px 0 0}
+  #pan input{width:calc(100% - 22px)}
+  #pan .g{background:#14a33a;font-weight:bold}
+  #credit{position:fixed;left:8px;bottom:6px;font:10px sans-serif;color:#666;z-index:4;max-width:60vw}
   h1{position:fixed;top:14px;left:50%;transform:translateX(-50%);font:bold 19px sans-serif;color:#fff;margin:0;z-index:4;white-space:nowrap;text-shadow:0 0 12px #000}
+  #yt{position:fixed;right:8px;top:62px;width:96px;height:54px;z-index:2;opacity:.35;filter:blur(2px);pointer-events:none;border:0;display:none}
 </style>
 </head>
 <body>
@@ -25,9 +39,12 @@
 <h1>LA CLÉ À POUDRE</h1>
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
+<div id="tools" class="ui"><button id="bColor" title="Couleurs"></button><button id="bRec" title="Enregistrer ton sniff">REC</button><button id="bMus" title="Musique">♪</button></div>
 <div id="score" class="ui">Nez servis : 0</div>
 <button id="reload" class="ui">Recharger la clé</button>
-<div id="credit">Nez : photo CC BY 2.0 Clint__Budd (Flickr)</div>
+<div id="pan"><div id="panIn"></div></div>
+<iframe id="yt" allow="autoplay; encrypted-media" title="musique"></iframe>
+<div id="credit">Main : photo « Unlock your Future », Images_of_Money, CC BY 2.0 (Flickr)</div>
 <script>
 'use strict';
 /* La Clé à Poudre : déplace la main, le bout de la clé porte la poudre, le nez la sniffe. */
@@ -36,14 +53,27 @@ let W = 0, H = 0, DPR = 1;
 function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2); W = window.innerWidth; H = window.innerHeight; cv.width = W*DPR; cv.height = H*DPR; cv.style.width = W+'px'; cv.style.height = H+'px'; cx.setTransform(DPR,0,0,DPR,0,0); layout(); }
 window.addEventListener('resize', resize);
 
-/* ---- images ---- */
-const handImg = new Image(); handImg.src = '1-cle.webp';
-const noseImg = new Image(); noseImg.src = '2-nez.webp';
-const HAND_RATIO = 716/1150;         /* largeur/hauteur de cle.webp */
-const NOSE_RATIO = 520/348;          /* largeur/hauteur de nez.webp */
-const TIP_FX = 0.657, TIP_FY = 0.013;        /* bout de la clé dans cle.webp (fractions) */
-const POW_FY = 0.075;                        /* tas de poudre sur la lame */
-const NOST = [ {fx:0.28, fy:0.85}, {fx:0.73, fy:0.83} ]; /* narines dans nez.webp */
+/* ---- images (calques en niveaux de gris pour la peau, la clé reste telle quelle) ---- */
+const IMG = {}; for(const [k,f] of [['hand','4-main.webp'],['metal','3-metal.webp'],['nose','1-nose.webp']]){ const i = new Image(); i.src = f; IMG[k] = i; }
+const HAND_RATIO = 1000/1162, NOSE_RATIO = 459/692;
+const TIP_FX = 0.379, TIP_FY = 0.0013;   /* bout de la clé dans l'image main+clé */
+const POW_FX = 0.379, POW_FY = 0.045;    /* tas de poudre sur la lame */
+const NOST = [ {fx:0.34, fy:0.867}, {fx:0.641, fy:0.867} ];
+
+/* ---- teintes de peau ---- */
+const SKINS = [['#f5d6c3','Très clair'],['#efc4a1','Clair'],['#e2a977','Moyen clair'],['#c98b5a','Hâlé'],['#a8693c','Mat'],['#8a4f2c','Brun'],['#63371f','Brun foncé'],['#3f2314','Très foncé']];
+let skinNose = 1, skinHand = 1;
+const tintCache = {};
+function tinted(key, hex){
+  const id = key+hex; if(tintCache[id]) return tintCache[id];
+  const img = IMG[key]; if(!img.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d');
+  g.drawImage(img,0,0); g.globalCompositeOperation = 'multiply';
+  const r = parseInt(hex.substr(1,2),16), gg = parseInt(hex.substr(3,2),16), b = parseInt(hex.substr(5,2),16);
+  g.fillStyle = 'rgb('+Math.min(255,r*1.22|0)+','+Math.min(255,gg*1.22|0)+','+Math.min(255,b*1.22|0)+')'; g.fillRect(0,0,c.width,c.height);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(img,0,0);
+  tintCache[id] = c; return c;
+}
 
 /* ---- types de poudre ---- */
 const TYPES = [
@@ -60,33 +90,34 @@ let tIdx = 0;
 let powder = 100, served = 0, sniffing = false, sneezeT = 0;
 let bubble = null, particles = [], poofs = [], shake = 0, loaded = false;
 
-/* ---- la main + clé ---- */
 const key = { x: 0, y: 0, tx: 0, ty: 0, drag: false, bob: 0, w: 100, h: 100 };
-function keyStart(){ key.x = key.tx = W*0.5; key.y = key.ty = H*0.74; }
+function keyStart(){ key.x = key.tx = W*0.5; key.y = key.ty = H*0.80; }
 function keyTip(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (TIP_FX-0.5)*key.w, y: key.y + b + (TIP_FY-0.5)*key.h }; }
-function powAnchor(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (TIP_FX-0.5)*key.w, y: key.y + b + (POW_FY-0.5)*key.h }; }
+function powAnchor(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (POW_FX-0.5)*key.w, y: key.y + b + (POW_FY-0.5)*key.h }; }
 
-/* ---- le nez ---- */
 const nose = { x: 0, y: 0, w: 100, h: 100, inhale: 0 };
 function layout(){
-  key.h = Math.min(H*0.60, W*1.45); key.w = key.h*HAND_RATIO;
-  nose.w = Math.min(W*0.68, 380); nose.h = nose.w/NOSE_RATIO;
-  nose.x = W*0.5; nose.y = Math.max(H*0.05, 54) + nose.h/2;
+  key.h = Math.min(H*0.58, W*1.3); key.w = key.h*HAND_RATIO;
+  nose.w = Math.min(W*0.5, 250); nose.h = nose.w/NOSE_RATIO;
+  nose.x = W*0.5; nose.y = Math.max(H*0.06, 52) + nose.h/2;
   if(!key.x) keyStart();
 }
-function nostrils(){ const s = 1 + nose.inhale*0.07; return NOST.map(n => ({ x: nose.x + (n.fx-0.5)*nose.w*s, y: nose.y + (n.fy-0.5)*nose.h*s })); }
+function nostrils(){ const s = 1 + nose.inhale*0.05; return NOST.map(n => ({ x: nose.x + (n.fx-0.5)*nose.w*s, y: nose.y + (n.fy-0.5)*nose.h*s })); }
 
-/* ---- son (sniff synthétisé, sans fichier) ---- */
-let AC = null;
-function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC && AC.state==='suspended') AC.resume(); return AC; }
+/* ---- audio ---- */
+let AC = null, musicGain = null, musicOn = true, recBuf = null;
+function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} if(AC){ startMusic(); loadRec(); } } if(AC && AC.state==='suspended') AC.resume(); return AC; }
 function sniffSound(){ const ac = audio(); if(!ac) return;
-  const dur = 1.1, buf = ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate), d = buf.getChannelData(0);
-  for(let i=0;i<d.length;i++){ const t=i/d.length; d[i]=(Math.random()*2-1)*Math.sin(Math.min(t*3.2,Math.PI)); }
+  if(recBuf){ const s = ac.createBufferSource(); s.buffer = recBuf; const g = ac.createGain(); g.gain.value = 1; s.connect(g); g.connect(ac.destination); s.start(); return; }
+  /* vraie inspiration nasale : souffle filtré qui monte, avec un peu de rugosité */
+  const dur = 1.0, n = ac.sampleRate*dur|0, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); let lp = 0;
+  for(let i=0;i<n;i++){ const t=i/n; const env = Math.pow(Math.sin(Math.min(1,t*1.15)*Math.PI*0.5),1.4)*(t>0.82?(1-t)/0.18:1);
+    lp += (Math.random()*2-1 - lp)*0.55; d[i] = lp*env*(0.8+0.2*Math.sin(i/ac.sampleRate*2*Math.PI*17)); }
   const src = ac.createBufferSource(); src.buffer = buf;
-  const f = ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.1;
-  f.frequency.setValueAtTime(500, ac.currentTime); f.frequency.exponentialRampToValueAtTime(2600, ac.currentTime+dur);
-  const g = ac.createGain(); g.gain.setValueAtTime(0.9, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ac.currentTime+dur);
-  src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+  const f = ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=0.9; f.frequency.setValueAtTime(900, ac.currentTime); f.frequency.linearRampToValueAtTime(2300, ac.currentTime+dur*0.85);
+  const f2 = ac.createBiquadFilter(); f2.type='highpass'; f2.frequency.value=380;
+  const g = ac.createGain(); g.gain.value = 2.2;
+  src.connect(f); f.connect(f2); f2.connect(g); g.connect(ac.destination); src.start();
 }
 function sneezeSound(){ const ac = audio(); if(!ac) return;
   const dur = 0.45, buf = ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate), d = buf.getChannelData(0);
@@ -97,6 +128,79 @@ function sneezeSound(){ const ac = audio(); if(!ac) return;
   src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
 }
 
+/* ---- fond sonore : techno étouffée, comme entendue depuis les toilettes d'une boîte (graves dominants, aigus coupés) ---- */
+let ytOn = false, nextT = 0, step = 0, schedId = null;
+function startMusic(){
+  musicGain = AC.createGain(); musicGain.gain.value = (musicOn && !ytOn) ? 0.9 : 0;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 230; lp.Q.value = 0.6;
+  const lp2 = AC.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 300; lp2.Q.value = 0.4;
+  musicGain.connect(lp); lp.connect(lp2); lp2.connect(AC.destination);
+  nextT = AC.currentTime + 0.1; step = 0;
+  schedId = setInterval(sched, 30);
+}
+const BASS = [55,55,65.41,49,55,55,73.42,49];
+function sched(){
+  if(!AC) return; const ST = 60/128/4;
+  while(nextT < AC.currentTime + 0.15){ playStep(step, nextT); nextT += ST; step = (step+1)%16; }
+}
+function playStep(s, t){
+  if(s%4===0){ const o = AC.createOscillator(), g = AC.createGain(); o.type='sine'; o.frequency.setValueAtTime(130,t); o.frequency.exponentialRampToValueAtTime(42,t+0.13);
+    g.gain.setValueAtTime(1.0,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.32); o.connect(g); g.connect(musicGain); o.start(t); o.stop(t+0.34); }
+  if(s%4===2){ const o = AC.createOscillator(), g = AC.createGain(); o.type='sawtooth'; o.frequency.value = BASS[(s>>1)%8];
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.5,t+0.01); g.gain.exponentialRampToValueAtTime(0.001,t+0.2); o.connect(g); g.connect(musicGain); o.start(t); o.stop(t+0.22); }
+  if(s===4 || s===12){ const n = AC.sampleRate*0.15|0, b = AC.createBuffer(1,n,AC.sampleRate), d = b.getChannelData(0); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+    const src = AC.createBufferSource(); src.buffer = b; const f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=900; const g = AC.createGain(); g.gain.value=0.35; src.connect(f); f.connect(g); g.connect(musicGain); src.start(t); }
+}
+function applyMusic(){ if(musicGain) musicGain.gain.value = (musicOn && !ytOn) ? 0.9 : 0; const y = document.getElementById('yt'); if(ytOn){ y.style.display='block'; ytVol(); } else { y.style.display='none'; y.src=''; } }
+function ytId(u){ u = (u||'').trim(); let m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(u) ? u : null); }
+function ytVol(){ const y = document.getElementById('yt'); try{ y.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[25]}),'*'); }catch(e){} }
+function playYt(id){ const y = document.getElementById('yt'); ytOn = true; applyMusic();
+  y.src = 'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&loop=1&playlist='+id+'&controls=0&enablejsapi=1&playsinline=1'; y.onload = () => { setTimeout(ytVol,800); setTimeout(ytVol,2500); }; }
+
+/* ---- enregistrement de ton propre sniff (reste dans ton navigateur, rien n'est envoyé) ---- */
+let mrec = null;
+function loadRec(){ try{ const s = localStorage.getItem('cleRec'); if(!s) return; fetch(s).then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(buf=>{ recBuf = buf; }).catch(()=>{}); }catch(e){} }
+async function startRec(msgEl){
+  if(!navigator.mediaDevices || !window.MediaRecorder){ msgEl.textContent = 'Ton navigateur ne peut pas enregistrer.'; return; }
+  try{
+    const st = await navigator.mediaDevices.getUserMedia({audio:true}); const ch = []; mrec = new MediaRecorder(st);
+    mrec.ondataavailable = e => { if(e.data && e.data.size) ch.push(e.data); };
+    mrec.onstop = async () => { st.getTracks().forEach(t=>t.stop()); document.getElementById('bRec').classList.remove('on'); const blob = new Blob(ch,{type:mrec.mimeType||'audio/webm'}); mrec = null;
+      try{ const ac = audio(); recBuf = await ac.decodeAudioData(await blob.arrayBuffer()); msgEl.textContent = 'Ton sniff est enregistré. Il remplace le son.';
+        const fr = new FileReader(); fr.onload = () => { try{ localStorage.setItem('cleRec', String(fr.result)); }catch(e){} }; fr.readAsDataURL(blob); }
+      catch(e){ msgEl.textContent = 'Enregistrement illisible, réessaie.'; } };
+    mrec.start(); document.getElementById('bRec').classList.add('on'); msgEl.textContent = 'Inspire fort près du micro… (3 s)'; setTimeout(()=>{ if(mrec && mrec.state==='recording') mrec.stop(); }, 3000);
+  }catch(e){ msgEl.textContent = 'Micro refusé ou indisponible.'; }
+}
+
+/* ---- panneaux ---- */
+const pan = document.getElementById('pan'), panIn = document.getElementById('panIn');
+pan.addEventListener('pointerdown', e => { if(e.target === pan) pan.style.display = 'none'; });
+for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click']) pan.addEventListener(ev, e => e.stopPropagation());
+function openPan(html){ panIn.innerHTML = html + '<button id="pX">Fermer</button>'; pan.style.display = 'flex'; document.getElementById('pX').onclick = () => { pan.style.display = 'none'; }; }
+function swRow(title, which){ let h = '<p>'+title+'</p>'; SKINS.forEach((s,i)=>{ h += '<span class="sw'+((which==='n'?skinNose:skinHand)===i?' on':'')+'" data-w="'+which+'" data-i="'+i+'" style="background:'+s[0]+'" title="'+s[1]+'"></span>'; }); return h; }
+document.getElementById('bColor').onclick = () => {
+  openPan('<h3>Couleurs</h3>'+swRow('Nez','n')+swRow('Main','h')+'<p>La clé ne change pas. La poudre se choisit avec les ronds en haut.</p>');
+  panIn.querySelectorAll('.sw').forEach(el => el.onclick = () => { const i = +el.dataset.i; if(el.dataset.w==='n') skinNose = i; else skinHand = i;
+    panIn.querySelectorAll('.sw[data-w="'+el.dataset.w+'"]').forEach(x=>x.classList.remove('on')); el.classList.add('on'); try{ localStorage.setItem('cleSkin', skinNose+','+skinHand); }catch(e){} });
+};
+try{ const s = (localStorage.getItem('cleSkin')||'').split(',').map(Number); if(s.length===2 && s[0]>=0 && s[1]>=0 && s[0]<SKINS.length && s[1]<SKINS.length){ skinNose = s[0]; skinHand = s[1]; } }catch(e){}
+document.getElementById('bRec').onclick = () => {
+  audio();
+  openPan('<h3>Ton propre sniff</h3><p>Appuie sur REC, puis inspire près du micro (3 s). Le son reste dans ton navigateur, rien n\'est envoyé en ligne.</p><button class="g" id="pRec">● REC</button><button id="pPlay">Écouter</button><button id="pDel">Remettre le son d\'origine</button><p id="pMsg">'+(recBuf?'Un sniff enregistré remplace le son.':'Son d\'origine.')+'</p>');
+  const m = document.getElementById('pMsg');
+  document.getElementById('pRec').onclick = () => { if(mrec && mrec.state==='recording') mrec.stop(); else startRec(m); };
+  document.getElementById('pPlay').onclick = () => sniffSound();
+  document.getElementById('pDel').onclick = () => { recBuf = null; try{ localStorage.removeItem('cleRec'); }catch(e){} m.textContent = 'Son d\'origine remis.'; };
+};
+document.getElementById('bMus').onclick = () => {
+  audio();
+  openPan('<h3>Fond sonore</h3><p>Techno étouffée, comme dans les toilettes d\'une boîte.</p><button id="pMus">'+(musicOn?'Couper':'Remettre')+'</button><p>Ton propre lien YouTube :</p><input id="pYt" placeholder="https://youtu.be/…"><button class="g" id="pYtGo">Jouer</button><button id="pYtOff">Retirer</button><p id="pYtMsg">Le navigateur ne permet pas d\'étouffer le son d\'une vidéo YouTube : elle joue en volume bas, dans un lecteur flou.</p>');
+  document.getElementById('pMus').onclick = e => { musicOn = !musicOn; document.getElementById('bMus').classList.toggle('off', !musicOn); applyMusic(); e.target.textContent = musicOn?'Couper':'Remettre'; };
+  document.getElementById('pYtGo').onclick = () => { const id = ytId(document.getElementById('pYt').value); const m = document.getElementById('pYtMsg'); if(!id){ m.textContent = 'Lien YouTube non reconnu.'; return; } playYt(id); m.textContent = 'Lecture lancée, volume bas.'; };
+  document.getElementById('pYtOff').onclick = () => { ytOn = false; applyMusic(); document.getElementById('pYtMsg').textContent = 'YouTube retiré, retour à la techno.'; };
+};
+
 /* ---- entrées tactiles / souris : la main suit le doigt ---- */
 function pt(e){ const r = cv.getBoundingClientRect(); return { x:(e.clientX-r.left), y:(e.clientY-r.top) }; }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); const p = pt(e); key.drag = true; key.tx = p.x; key.ty = p.y; cv.setPointerCapture(e.pointerId); });
@@ -104,14 +208,11 @@ cv.addEventListener('pointermove', e => { if(!key.drag) return; const p = pt(e);
 cv.addEventListener('pointerup',   e => { key.drag = false; });
 cv.addEventListener('pointercancel', () => { key.drag = false; });
 
-/* ---- bouton recharge ---- */
 document.getElementById('reload').addEventListener('click', () => {
   audio(); powder = 100;
   const pa = powAnchor();
   for(let i=0;i<14;i++) poofs.push({x:pa.x, y:pa.y, vx:(Math.random()-0.5)*3, vy:-Math.random()*3-1, r:4+Math.random()*6, t:0, col:TYPES[tIdx].col});
 });
-
-/* ---- sélecteur de poudre ---- */
 const sel = document.getElementById('sel'), tname = document.getElementById('tname');
 function buildSel(){ sel.innerHTML=''; TYPES.forEach((t,i)=>{ const b=document.createElement('div'); b.className='dot'+(i===tIdx?' on':''); b.style.background=t.col; b.title=t.name;
   b.addEventListener('click', ()=>{ tIdx=i; buildSel(); tname.textContent='Poudre : '+TYPES[tIdx].name; }); sel.appendChild(b); }); tname.textContent='Poudre : '+TYPES[tIdx].name; }
@@ -124,19 +225,19 @@ function loop(now){
   key.bob += dt*2.2;
   const k = key.drag ? 0.45 : 0.08;
   key.x += (key.tx-key.x)*k; key.y += (key.ty-key.y)*k;
-  key.x = Math.max(key.w*0.30, Math.min(W-key.w*0.30, key.x));
-  key.y = Math.max(key.h*0.42, Math.min(H-key.h*0.12, key.y));
+  key.x = Math.max(key.w*0.3, Math.min(W-key.w*0.3, key.x));
+  key.y = Math.max(key.h*0.5+nose.h*0.3, Math.min(H+key.h*0.15, key.y));
 
   const tip = keyTip(); let near = null;
-  for(const n of nostrils()){ const dx = tip.x-n.x, dy = tip.y-n.y; if(dx*dx+dy*dy < Math.pow(58,2)) { near = n; break; } }
+  for(const n of nostrils()){ const dx = tip.x-n.x, dy = tip.y-n.y; if(dx*dx+dy*dy < Math.pow(54,2)) { near = n; break; } }
 
   if(near && powder > 0){
     if(!sniffing){ sniffing = true; sniffSound(); }
     sniffAcc += dt;
     nose.inhale = Math.min(1, nose.inhale + dt*4);
-    const take = Math.min(powder, 26*dt); powder -= take;
+    powder -= Math.min(powder, 26*dt);
     const pa = powAnchor();
-    if(Math.random() < 0.9) particles.push({ x: pa.x+(Math.random()-0.5)*20, y: pa.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: TYPES[tIdx].col });
+    if(Math.random() < 0.9) particles.push({ x: pa.x+(Math.random()-0.5)*18, y: pa.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: TYPES[tIdx].col });
     if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(TYPES[tIdx].react); }
     if(powder <= 0){
       powder = 0; sniffing = false; sniffAcc = 0; sniffedOnce = false;
@@ -154,7 +255,6 @@ function loop(now){
   particles = particles.filter(p => p.t < p.dur);
   for(const p of poofs){ p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.05; }
   poofs = poofs.filter(p => p.t < 0.8);
-
   draw(now);
   requestAnimationFrame(loop);
 }
@@ -163,47 +263,32 @@ function sneeze(){ sneezeT = 0.9; sneezeSound();
   for(const n of nostrils()) for(let i=0;i<12;i++) poofs.push({x:n.x, y:n.y, vx:(Math.random()-0.5)*7, vy:Math.random()*3+1, r:5+Math.random()*7, t:0, col:TYPES[tIdx].col});
 }
 
-/* ---- dessin ---- */
 function draw(now){
   cx.save(); cx.clearRect(0,0,W,H); cx.translate(shake, 0);
   cx.fillStyle = '#000'; cx.fillRect(-20,-20,W+40,H+40);
+  const nImg = tinted('nose', SKINS[skinNose][0]), hImg = tinted('hand', SKINS[skinHand][0]), mImg = IMG.metal;
+  if(!nImg || !hImg || !mImg.naturalWidth){ cx.fillStyle = '#888'; cx.font = '16px sans-serif'; cx.textAlign = 'center'; cx.fillText('Chargement…', W/2, H/2); cx.restore(); return; }
+  loaded = true;
+  const ns = 1 + nose.inhale*0.05, nw = nose.w*ns, nh = nose.h*ns;
+  cx.drawImage(nImg, nose.x-nw/2, nose.y-nh/2, nw, nh);
 
-  if(!loaded){
-    cx.fillStyle = '#888'; cx.font = '16px sans-serif'; cx.textAlign = 'center'; cx.fillText('Chargement…', W/2, H/2);
-    cx.restore(); return;
+  const bobY = key.drag ? 0 : Math.sin(key.bob)*3, kx = key.x-key.w/2, ky = key.y-key.h/2 + bobY;
+  cx.drawImage(mImg, kx, ky, key.w, key.h);      /* la clé (inchangée) */
+  if(powder > 0){                                   /* la poudre, sur la lame, sous les doigts */
+    const t = TYPES[tIdx], pa = powAnchor(), pile = Math.ceil(powder/12), pr = key.w*0.05;
+    cx.fillStyle = t.col; cx.strokeStyle = t.edge; cx.lineWidth = 1.2;
+    for(let i=0;i<pile*3;i++){ const gx = pa.x + (Math.random()-0.5)*pr*1.8, gy = pa.y + (Math.random()-0.5)*pr*1.4 - Math.random()*pile*1.4;
+      cx.beginPath(); cx.arc(gx, gy, 2.8, 0, 7); cx.fill(); cx.stroke(); }
+    cx.beginPath(); cx.ellipse(pa.x, pa.y, pr, pr*(0.3 + pile*0.08), 0, 0, 7); cx.fill(); cx.stroke();
   }
+  cx.drawImage(hImg, kx, ky, key.w, key.h);      /* la main, par-dessus */
 
-  /* le nez (photo), gonfle en aspirant */
-  const ns = 1 + nose.inhale*0.07;
-  const nw = nose.w*ns, nh = nose.h*ns;
-  cx.drawImage(noseImg, nose.x-nw/2, nose.y-nh/2, nw, nh);
-
-  /* la main + la clé (photo) */
-  const bobY = key.drag ? 0 : Math.sin(key.bob)*3;
-  cx.drawImage(handImg, key.x-key.w/2, key.y-key.h/2 + bobY, key.w, key.h);
-
-  /* la poudre sur la lame, près du bout */
-  if(powder > 0){
-    const t = TYPES[tIdx], pa = powAnchor();
-    const pile = Math.ceil(powder/12); /* 1..9 */
-    const pr = key.w*0.045;
-    cx.fillStyle = t.col; cx.strokeStyle = t.edge; cx.lineWidth = 1.5;
-    for(let i=0;i<pile*3;i++){ const gx = pa.x + (Math.random()-0.5)*pr*2.2, gy = pa.y + (Math.random()-0.5)*pr*1.2 - Math.random()*pile*1.6;
-      cx.beginPath(); cx.arc(gx, gy, 3.2, 0, 7); cx.fill(); cx.stroke(); }
-    cx.beginPath(); cx.ellipse(pa.x, pa.y, pr, pr*(0.35 + pile*0.09), 0, 0, 7); cx.fill(); cx.stroke();
-  }
-
-  /* particules aspirées */
   for(const p of particles){ const t = p.t/p.dur; const x = p.x+(p.tx-p.x)*t, y = p.y+(p.ty-p.y)*t;
-    cx.fillStyle = p.col;
-    cx.beginPath(); cx.arc(x, y, 3.5*(1-t*0.5), 0, 7); cx.fill(); }
-  /* poofs */
-  for(const p of poofs){ cx.globalAlpha = 1 - p.t/0.8; cx.fillStyle = p.col;
-    cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); cx.globalAlpha = 1; }
+    cx.fillStyle = p.col; cx.beginPath(); cx.arc(x, y, 3.5*(1-t*0.5), 0, 7); cx.fill(); }
+  for(const p of poofs){ cx.globalAlpha = 1 - p.t/0.8; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); cx.globalAlpha = 1; }
 
-  /* bulle de dialogue sous le nez */
   if(bubble){ bubble.t -= 1/60; if(bubble.t <= 0) bubble = null; }
-  if(bubble){ const bx = nose.x, by = nose.y + nose.h/2 + 34;
+  if(bubble){ const bx = nose.x, by = nose.y + nose.h/2 + 30;
     cx.font = 'bold 16px sans-serif'; const w = cx.measureText(bubble.txt).width + 28;
     cx.fillStyle = '#fff'; cx.strokeStyle = '#111'; cx.lineWidth = 3;
     roundRect(bx-w/2, by-18, w, 34, 14); cx.fill(); cx.stroke();
@@ -214,7 +299,7 @@ function draw(now){
 function roundRect(x,y,w,h,r){ cx.beginPath(); cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r); cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath(); }
 
 resize();
-Promise.all([ new Promise(r => { handImg.onload = r; handImg.onerror = r; }), new Promise(r => { noseImg.onload = r; noseImg.onerror = r; }) ]).then(() => { loaded = true; keyStart(); });
+Promise.all(Object.values(IMG).map(i => new Promise(r => { if(i.complete) r(); else { i.onload = r; i.onerror = r; } }))).then(() => { keyStart(); });
 requestAnimationFrame(loop);
 window.__cle = { get powder(){return powder}, get served(){return served}, get sniffing(){return sniffing}, get loaded(){return loaded}, key, nose, keyTip, nostrils, setKey(x,y){key.tx=x;key.ty=y;key.x=x;key.y=y;}, setPowder(v){powder=v;}, setType(i){tIdx=i;buildSel();} };
 </script>
