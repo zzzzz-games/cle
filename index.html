@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
-<title>La Clé à Poudre</title>
+<title>The Powder Key</title>
 <style>
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#000;font-family:sans-serif}
   #c{display:block;touch-action:none}
@@ -37,27 +37,28 @@
   #sel::before{content:'COLOR';font:bold 11px 'Courier New',Courier,monospace;color:#000;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;padding:6px 6px;margin-right:2px}
   #sel .dot{width:28px;height:28px;border-radius:0!important;border:2px solid;border-color:#fff #404040 #404040 #fff}
   #sel .dot.on{outline:3px solid #ff5d8f;outline-offset:0}
-  #menu{left:0;right:0;top:0;display:flex;gap:3px;padding:4px;background:#000;border-bottom:2px solid #c0c0c0;box-sizing:border-box}
-  #menu button{flex:1 1 0;min-width:0;height:38px;padding:0 1px;font:bold 10px 'Courier New',Courier,monospace;letter-spacing:0;text-transform:uppercase;color:#000;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;touch-action:manipulation;white-space:nowrap;overflow:hidden}
-  #menu button:active,#menu button.on{border-color:#404040 #fff #fff #404040;background:#a8a8a8}
-  #menu button.rec{background:#e05050}
+  #menu{left:0;right:0;top:0;display:flex;gap:6px;padding:6px;background:transparent;box-sizing:border-box}
+  #menu button{flex:1 1 0;min-width:0;height:38px;padding:0 1px;font:bold 10px 'Courier New',Courier,monospace;letter-spacing:0;text-transform:uppercase;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;border-radius:0;touch-action:manipulation;white-space:nowrap;overflow:hidden}
+  #menu button:active,#menu button.on{background:#333}
+  #menu button.rec{background:#5a1010}
+  @keyframes bl{50%{opacity:.15}} #menu button.rec .rd{animation:bl .6s infinite}
   #menu button{font-size:15px!important;letter-spacing:1px}
   #menu button .rd{display:inline-block;width:18px;height:18px;border-radius:50%;background:#d11;border:2px solid #600;vertical-align:middle}
-  #score{top:52px!important;right:8px!important;font:bold 12px 'Courier New',Courier,monospace!important;border-radius:0!important;border:2px solid #c0c0c0!important;padding:3px 6px!important}
+  #score{top:52px!important;right:8px!important;font:bold 12px 'Courier New',Courier,monospace!important;border-radius:0!important;border:2px solid #fff!important;padding:3px 6px!important}
   #yt{top:96px!important}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="menu" class="ui"><button id="mC">COLOR</button><button id="mM">MUSIC</button><button id="mR" title="REC"><span class="rd"></span></button></div>
-<h1>LA CLÉ À POUDRE</h1>
+<h1>THE POWDER KEY</h1>
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
-<div id="tools" class="ui"><button id="bColor" title="Couleurs"></button><button id="bRec" title="Enregistrer ton sniff">REC</button><button id="bMus" title="Musique">♪</button></div>
-<div id="score" class="ui">Nez servis : 0</div>
-<button id="reload" class="ui">Recharger la clé</button>
+<div id="tools" class="ui"><button id="bColor" title="Color"></button><button id="bRec" title="Record your sniff">REC</button><button id="bMus" title="Music">♪</button></div>
+<div id="score" class="ui">Noses served: 0</div>
+<button id="reload" class="ui">Reload key</button>
 <div id="pan"><div id="panIn"></div></div>
-<iframe id="yt" allow="autoplay; encrypted-media" title="musique"></iframe>
+<iframe id="yt" allow="autoplay; encrypted-media" title="music"></iframe>
 <script>
 'use strict';
 /* La Clé à Poudre : déplace la main, le bout de la clé porte la poudre, le nez la sniffe. */
@@ -74,7 +75,7 @@ const POW_FX = 0.679, POW_FY = 0.044;    /* tas de poudre sur la lame */
 const NOST = [ {fx:0.31, fy:0.82}, {fx:0.69, fy:0.82} ];
 
 /* ---- teintes de peau ---- */
-const SKINS = [['#f5d6c3','Très clair'],['#efc4a1','Clair'],['#e2a977','Moyen clair'],['#c98b5a','Hâlé'],['#a8693c','Mat'],['#8a4f2c','Brun'],['#63371f','Brun foncé'],['#3f2314','Très foncé']];
+const SKINS = [['#f5d6c3','Very light'],['#efc4a1','Light'],['#e2a977','Medium light'],['#c98b5a','Tan'],['#a8693c','Olive'],['#8a4f2c','Brown'],['#63371f','Dark brown'],['#3f2314','Very dark']];
 let skinNose = 1, skinHand = 1;
 const tintCache = {};
 function tinted(key, hex){
@@ -90,12 +91,12 @@ function tinted(key, hex){
 
 /* ---- types de poudre ---- */
 const TYPES = [
-  { name:'Sucre glace', col:'#ffffff', edge:'#cfcfcf', react:'Mmm, doux !' },
-  { name:'Farine',      col:'#f3e2c2', edge:'#cbb27f', react:'Un bon nez de boulanger.' },
-  { name:'Cacao',       col:'#8a5a2b', edge:'#5e3a17', react:'Miam, chocolat !' },
-  { name:'Curry',       col:'#e8b400', edge:'#a97e00', react:'Hmmm, exotique !' },
-  { name:'Menthe',      col:'#7ddb8a', edge:'#3f9e52', react:'Ça pique le nez !' },
-  { name:'Piment',      col:'#e33e2b', edge:'#8f1d10', react:'ATCHOUM !!!' },
+  { name:'Icing sugar', col:'#ffffff', edge:'#cfcfcf', react:'Mmm, sweet!' },
+  { name:'Flour',      col:'#f3e2c2', edge:'#cbb27f', react:'A baker\'s nose.' },
+  { name:'Cocoa',       col:'#8a5a2b', edge:'#5e3a17', react:'Yum, chocolate!' },
+  { name:'Curry',       col:'#e8b400', edge:'#a97e00', react:'Hmmm, exotic!' },
+  { name:'Mint',      col:'#7ddb8a', edge:'#3f9e52', react:'It stings!' },
+  { name:'Chili',      col:'#e33e2b', edge:'#8f1d10', react:'ACHOO!!!' },
 ];
 let tIdx = 0;
 
@@ -174,44 +175,44 @@ function playYt(id){ const y = document.getElementById('yt'); ytOn = true; apply
 let mrec = null;
 function loadRec(){ try{ const s = localStorage.getItem('cleRec'); if(!s) return; fetch(s).then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(buf=>{ recBuf = buf; }).catch(()=>{}); }catch(e){} }
 async function startRec(msgEl){
-  if(!navigator.mediaDevices || !window.MediaRecorder){ msgEl.textContent = 'Ton navigateur ne peut pas enregistrer.'; return; }
+  if(!navigator.mediaDevices || !window.MediaRecorder){ msgEl.textContent = 'Your browser cannot record.'; return; }
   try{
     const st = await navigator.mediaDevices.getUserMedia({audio:true}); const ch = []; mrec = new MediaRecorder(st);
     mrec.ondataavailable = e => { if(e.data && e.data.size) ch.push(e.data); };
     mrec.onstop = async () => { st.getTracks().forEach(t=>t.stop()); document.getElementById('bRec').classList.remove('on'); const blob = new Blob(ch,{type:mrec.mimeType||'audio/webm'}); mrec = null;
-      try{ const ac = audio(); recBuf = await ac.decodeAudioData(await blob.arrayBuffer()); msgEl.textContent = 'Ton sniff est enregistré. Il remplace le son.';
+      try{ const ac = audio(); recBuf = await ac.decodeAudioData(await blob.arrayBuffer()); msgEl.textContent = 'Your sniff is recorded. It replaces the sound.';
         const fr = new FileReader(); fr.onload = () => { try{ localStorage.setItem('cleRec', String(fr.result)); }catch(e){} }; fr.readAsDataURL(blob); }
-      catch(e){ msgEl.textContent = 'Enregistrement illisible, réessaie.'; } };
-    mrec.start(); document.getElementById('bRec').classList.add('on'); msgEl.textContent = 'Inspire fort près du micro… (3 s)'; setTimeout(()=>{ if(mrec && mrec.state==='recording') mrec.stop(); }, 3000);
-  }catch(e){ msgEl.textContent = 'Micro refusé ou indisponible.'; }
+      catch(e){ msgEl.textContent = 'Unreadable recording, try again.'; } };
+    mrec.start(); document.getElementById('bRec').classList.add('on'); msgEl.textContent = 'Recording… tap the red circle to stop'; setTimeout(()=>{ if(mrec && mrec.state==='recording') mrec.stop(); }, 8000);
+  }catch(e){ msgEl.textContent = 'Microphone denied or unavailable.'; }
 }
 
 /* ---- panneaux ---- */
 const pan = document.getElementById('pan'), panIn = document.getElementById('panIn');
 pan.addEventListener('pointerdown', e => { if(e.target === pan) pan.style.display = 'none'; });
 for(const ev of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click']) pan.addEventListener(ev, e => e.stopPropagation());
-function openPan(html){ panIn.innerHTML = html + '<button id="pX">Fermer</button>'; pan.style.display = 'flex'; document.getElementById('pX').onclick = () => { pan.style.display = 'none'; }; }
+function openPan(html){ panIn.innerHTML = html + '<button id="pX">Close</button>'; pan.style.display = 'flex'; document.getElementById('pX').onclick = () => { pan.style.display = 'none'; }; }
 function swRow(title, which){ let h = '<p>'+title+'</p>'; SKINS.forEach((s,i)=>{ h += '<span class="sw'+((which==='n'?skinNose:skinHand)===i?' on':'')+'" data-w="'+which+'" data-i="'+i+'" style="background:'+s[0]+'" title="'+s[1]+'"></span>'; }); return h; }
 document.getElementById('bColor').onclick = () => {
-  openPan('<h3>COLOR</h3>'+swRow('NOSE','n')+swRow('HAND','h')+'<p>La clé ne change pas. La poudre se choisit dans POUDRE.</p>');
+  openPan('<h3>COLOR</h3>'+swRow('NOSE','n')+swRow('HAND','h')+'<p>The key never changes color. Pick the powder in POWDER.</p>');
   panIn.querySelectorAll('.sw').forEach(el => el.onclick = () => { const i = +el.dataset.i; if(el.dataset.w==='n') skinNose = i; else skinHand = i;
     panIn.querySelectorAll('.sw[data-w="'+el.dataset.w+'"]').forEach(x=>x.classList.remove('on')); el.classList.add('on'); try{ localStorage.setItem('cleSkin', skinNose+','+skinHand); }catch(e){} });
 };
 try{ const s = (localStorage.getItem('cleSkin')||'').split(',').map(Number); if(s.length===2 && s[0]>=0 && s[1]>=0 && s[0]<SKINS.length && s[1]<SKINS.length){ skinNose = s[0]; skinHand = s[1]; } }catch(e){}
 document.getElementById('bRec').onclick = () => {
   audio();
-  openPan('<h3>Ton propre sniff</h3><p>Appuie sur REC, puis inspire près du micro (3 s). Le son reste dans ton navigateur, rien n\'est envoyé en ligne.</p><button class="g" id="pRec">● REC</button><button id="pPlay">Écouter</button><button id="pDel">Remettre le son d\'origine</button><p id="pMsg">'+(recBuf?'Un sniff enregistré remplace le son.':'Son d\'origine.')+'</p>');
+  openPan('<h3>Your own sniff</h3><p>Tap the red circle, sniff near the mic, tap again to stop. The sound stays in your browser, nothing is sent online.</p><button class="g" id="pRec">● REC</button><button id="pPlay">Listen</button><button id="pDel">Restore original sound</button><p id="pMsg">'+(recBuf?'A recorded sniff replaces the sound.':'Original sound.')+'</p>');
   const m = document.getElementById('pMsg');
   document.getElementById('pRec').onclick = () => { if(mrec && mrec.state==='recording') mrec.stop(); else startRec(m); };
   document.getElementById('pPlay').onclick = () => sniffSound();
-  document.getElementById('pDel').onclick = () => { recBuf = null; try{ localStorage.removeItem('cleRec'); }catch(e){} m.textContent = 'Son d\'origine remis.'; };
+  document.getElementById('pDel').onclick = () => { recBuf = null; try{ localStorage.removeItem('cleRec'); }catch(e){} m.textContent = 'Original sound restored.'; };
 };
 document.getElementById('bMus').onclick = () => {
   audio();
-  openPan('<h3>Fond sonore</h3><p>Techno étouffée, comme dans les toilettes d\'une boîte.</p><button id="pMus">'+(musicOn?'Couper':'Remettre')+'</button><p>Ton propre lien YouTube :</p><input id="pYt" placeholder="https://youtu.be/…"><button class="g" id="pYtGo">Jouer</button><button id="pYtOff">Retirer</button><p id="pYtMsg">Le navigateur ne permet pas d\'étouffer le son d\'une vidéo YouTube : elle joue en volume bas, dans un lecteur flou.</p>');
-  document.getElementById('pMus').onclick = e => { musicOn = !musicOn; document.getElementById('bMus').classList.toggle('off', !musicOn); applyMusic(); e.target.textContent = musicOn?'Couper':'Remettre'; };
-  document.getElementById('pYtGo').onclick = () => { const id = ytId(document.getElementById('pYt').value); const m = document.getElementById('pYtMsg'); if(!id){ m.textContent = 'Lien YouTube non reconnu.'; return; } playYt(id); m.textContent = 'Lecture lancée, volume bas.'; };
-  document.getElementById('pYtOff').onclick = () => { ytOn = false; applyMusic(); document.getElementById('pYtMsg').textContent = 'YouTube retiré, retour à la techno.'; };
+  openPan('<h3>Background sound</h3><p>Muffled techno, like in the toilets of a nightclub.</p><button id="pMus">'+(musicOn?'Mute':'Unmute')+'</button><p>Your own YouTube link:</p><input id="pYt" placeholder="https://youtu.be/…"><button class="g" id="pYtGo">Play</button><button id="pYtOff">Remove</button><p id="pYtMsg">The browser cannot muffle the sound of a YouTube video: it plays at low volume in a blurred player.</p>');
+  document.getElementById('pMus').onclick = e => { musicOn = !musicOn; document.getElementById('bMus').classList.toggle('off', !musicOn); applyMusic(); e.target.textContent = musicOn?'Mute':'Unmute'; };
+  document.getElementById('pYtGo').onclick = () => { const id = ytId(document.getElementById('pYt').value); const m = document.getElementById('pYtMsg'); if(!id){ m.textContent = 'YouTube link not recognized.'; return; } playYt(id); m.textContent = 'Playing at low volume.'; };
+  document.getElementById('pYtOff').onclick = () => { ytOn = false; applyMusic(); document.getElementById('pYtMsg').textContent = 'YouTube removed, back to techno.'; };
 };
 
 /* ---- entrées tactiles / souris : la main suit le doigt ---- */
@@ -228,7 +229,7 @@ document.getElementById('reload').addEventListener('click', () => {
 });
 const sel = document.getElementById('sel'), tname = document.getElementById('tname');
 function buildSel(){ sel.innerHTML=''; TYPES.forEach((t,i)=>{ const b=document.createElement('div'); b.className='dot'+(i===tIdx?' on':''); b.style.background=t.col; b.title=t.name;
-  b.addEventListener('click', ()=>{ tIdx=i; buildSel(); tname.textContent='Poudre : '+TYPES[tIdx].name; }); sel.appendChild(b); }); tname.textContent='Poudre : '+TYPES[tIdx].name; }
+  b.addEventListener('click', ()=>{ tIdx=i; buildSel(); tname.textContent='Powder: '+TYPES[tIdx].name; }); sel.appendChild(b); }); tname.textContent='Powder: '+TYPES[tIdx].name; }
 buildSel();
 
 /* ---- boucle ---- */
@@ -254,12 +255,12 @@ function loop(now){
     if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(TYPES[tIdx].react); }
     if(powder <= 0){
       powder = 0; sniffing = false; sniffAcc = 0; sniffedOnce = false;
-      served++; document.getElementById('score').textContent = 'Nez servis : '+served;
-      say('Plus rien ! Recharge la clé.');
-      if(TYPES[tIdx].name === 'Piment'){ sneeze(); }
+      served++; document.getElementById('score').textContent = 'Noses served: '+served;
+      say('Out of powder! Reload the key.');
+      if(TYPES[tIdx].name === 'Chili'){ sneeze(); }
     }
   } else {
-    if(sniffing && powder > 0){ sniffing = false; sniffAcc = 0; sniffedOnce = false; say('Hein ? Reviens là…'); }
+    if(sniffing && powder > 0){ sniffing = false; sniffAcc = 0; sniffedOnce = false; say('Hey? Come back…'); }
     nose.inhale = Math.max(0, nose.inhale - dt*3);
   }
 
@@ -280,7 +281,7 @@ function draw(now){
   cx.save(); cx.clearRect(0,0,W,H); cx.translate(shake, 0);
   cx.fillStyle = '#000'; cx.fillRect(-20,-20,W+40,H+40);
   const nImg = tinted('nose', SKINS[skinNose][0]), hImg = tinted('hand', SKINS[skinHand][0]), mImg = IMG.metal;
-  if(!nImg || !hImg || !mImg.naturalWidth){ cx.fillStyle = '#888'; cx.font = '16px sans-serif'; cx.textAlign = 'center'; cx.fillText('Chargement…', W/2, H/2); cx.restore(); return; }
+  if(!nImg || !hImg || !mImg.naturalWidth){ cx.fillStyle = '#888'; cx.font = '16px sans-serif'; cx.textAlign = 'center'; cx.fillText('Loading…', W/2, H/2); cx.restore(); return; }
   loaded = true;
   const pl = sniffing ? Math.abs(Math.sin(sniffAcc*13)) : 0, ns = 1 + nose.inhale*0.05 + pl*0.035, nw = nose.w*ns*(1 - pl*0.025), nh = nose.h*ns;
   cx.drawImage(nImg, nose.x-nw/2, nose.y-nh/2, nw, nh);
@@ -321,7 +322,7 @@ requestAnimationFrame(loop);
   const $m = id => document.getElementById(id);
   $m('mC').onclick = () => { $m('bColor').click(); let h = '<h3>POWDER</h3>'; TYPES.forEach((t,i) => { h += '<button data-p="'+i+'" style="display:block;width:100%;text-align:left"><span class="sw" style="background:'+t.col+';width:20px;height:20px;margin:0 8px 0 0"></span>'+t.name+(i===tIdx?'  ✓':'')+'</button>'; });
     panIn.insertAdjacentHTML('afterbegin', h); panIn.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => { tIdx = +b.dataset.p; buildSel(); pan.style.display = 'none'; }); };
-  $m('mR').onclick = () => $m('bRec').click();
+  $m('mR').onclick = () => { audio(); if(mrec && mrec.state==='recording') mrec.stop(); else startRec({}); };
   $m('mM').onclick = () => $m('bMus').click();
   new MutationObserver(() => $m('mR').classList.toggle('rec', $m('bRec').classList.contains('on'))).observe($m('bRec'), {attributes:true, attributeFilter:['class']});
 })();
