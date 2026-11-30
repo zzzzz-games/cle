@@ -575,6 +575,9 @@ window.__cle = { get powder(){return powder}, get served(){return served}, get s
 })();
 
 </script>
-<script>(function(){var g=document.getElementById('goal'),s=document.getElementById('score');function off(){g.classList.add('off')}
-new MutationObserver(off).observe(s,{childList:true,characterData:true,subtree:true});setTimeout(off,25000);})();</script></body>
+<script>(function(){var g=document.getElementById('goal'),s=document.getElementById('score'),tm=0,first=1;
+var L=["Noted.","That went fine.","Nobody saw that.","Okay.","Tuesday, probably.","It is what it is.","The nose says nothing.","Same time tomorrow.","Fine. Moving on.","A quiet success.","You should drink some water.","No one is keeping score. Except the score."];
+function show(h,ms){g.innerHTML=h;g.classList.remove('off');clearTimeout(tm);tm=setTimeout(function(){g.classList.add('off')},ms)}
+setTimeout(function(){if(first)g.classList.add('off')},25000);
+new MutationObserver(function(){first=0;var n=parseInt(s.textContent.replace(/\D/g,''))||0;if(n>0)show(L[(n-1)%L.length],2600)}).observe(s,{childList:true,characterData:true,subtree:true});})();</script></body>
 </html>
