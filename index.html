@@ -72,7 +72,7 @@ animation:grn .4s steps(3) infinite}
 </style><style id="one">
 #menu #score{position:static!important;flex:0 0 auto;display:flex;align-items:center;height:44px;box-sizing:border-box;margin-left:-2px;padding:0 6px!important;font:bold 13px 'Courier New',Courier,monospace!important;border:2px solid #fff!important;white-space:nowrap;color:#fff}
 #menu button{font-size:14px!important}
-</style><style>#grams{position:fixed;left:50%;top:50px;transform:translateX(-50%);z-index:6;font:bold min(13vw,64px) 'Courier New',Courier,monospace;color:#fff;background:rgba(0,0,0,.85);border:3px solid #fff;padding:2px 12px;pointer-events:none;letter-spacing:1px;text-shadow:3px 3px 0 #000;font-variant-numeric:tabular-nums}</style></head>
+</style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="menu" class="ui"><button id="mS">SKIN</button><button id="mC">POWDER</button><button id="mM">MUSIC</button><button id="mR" title="REC"><span class="rd"></span></button><button id="mK" title="Coin game" aria-label="Coin game">$</button></div>
@@ -80,7 +80,7 @@ animation:grn .4s steps(3) infinite}
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
 <div id="tools" class="ui"><button id="bColor" title="Color"></button><button id="bRec" title="Record your sniff">REC</button><button id="bMus" title="Music">♪</button></div>
-<div id="score" class="ui">Noses: 0</div><div id="grams" class="ui">0.0 g</div><div id="mixname" class="ui"></div>
+<div id="score" class="ui">0.00 g</div><span id="servedN" style="display:none">0</span><div id="mixname" class="ui"></div>
 <div id="goal" class="ui"><b>GOAL:</b> serve the nose.<br><b>DRAG</b> the hand. Put the key tip in a nostril.</div><button id="reload" class="ui">Reload key</button>
 <div id="pan"><div id="panIn"></div></div>
 <iframe id="yt" allow="autoplay; encrypted-media" title="music"></iframe>
@@ -258,14 +258,14 @@ function keyPoint(){ if(!keyAl){ const c = document.createElement('canvas'); c.w
 function keyTip(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (TIP_FX-0.5)*key.w, y: key.y + b + (TIP_FY-0.5)*key.h }; }
 function powAnchor(){ const b = key.drag ? 0 : Math.sin(key.bob)*3; return { x: key.x + (POW_FX-0.5)*key.w, y: key.y + b + (POW_FY-0.5)*key.h }; }
 
-const nose = { x: 0, y: 0, w: 100, h: 100, inhale: 0 };
+const nose = { x: 0, y: 0, w: 100, h: 100, inhale: 0, ox:0, oy:0, vx:0, vy:0, touching:false };
 function layout(){
   key.h = Math.min(H*0.72, W*1.6); key.w = key.h*HAND_RATIO;
   nose.w = Math.min(W*0.5, 230); nose.h = nose.w/NOSE_RATIO;
   nose.x = W*0.5; nose.y = 56 + H*0.045 + nose.h/2;
   if(!key.x) keyStart();
 }
-function nostrils(){ const s = 1 + nose.inhale*0.05; return NOST.map(n => ({ x: nose.x + (n.fx-0.5)*nose.w*s, y: nose.y + (n.fy-0.5)*nose.h*s })); }
+function nostrils(){ const s = 1 + nose.inhale*0.05; return NOST.map(n => ({ x: nose.x + (n.fx-0.5)*nose.w*s + nose.ox*0.75, y: nose.y + (n.fy-0.5)*nose.h*s + nose.oy*0.75 })); }
 
 /* ---- audio ---- */
 let AC = null, musicGain = null, musicOn = true, recBuf = null;
@@ -378,7 +378,9 @@ document.getElementById('bMus').onclick = () => {
 
 /* ---- entrées tactiles / souris : la main suit le doigt ---- */
 function pt(e){ const r = cv.getBoundingClientRect(); return { x:(e.clientX-r.left), y:(e.clientY-r.top) }; }
-cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); const p = pt(e); key.drag = true; key.tx = p.x; key.ty = p.y; cv.setPointerCapture(e.pointerId); });
+let lastPtr = null;
+cv.addEventListener('pointermove', e => { lastPtr = pt(e); });
+cv.addEventListener('pointerdown', e => { lastPtr = pt(e); e.preventDefault(); audio(); const p = pt(e); key.drag = true; key.tx = p.x; key.ty = p.y; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { if(!key.drag) return; const p = pt(e); key.tx = p.x; key.ty = p.y; });
 cv.addEventListener('pointerup',   e => { key.drag = false; });
 cv.addEventListener('pointercancel', () => { key.drag = false; });
@@ -395,8 +397,8 @@ buildSel();
 /* ---- boucle ---- */
 let last = performance.now(), sniffedOnce = false, sniffAcc = 0;
 let takenG = 0, shownG = '';
-function fmtG(g){var u=['g','kg','t','kt','Mt','Gt'],i=0,v=g;if(g>=1000){v=g/1000;i=1;while(v>=1000&&i<5){v/=1000;i++}}return (i?v.toFixed(2):(Math.floor(v*10)/10).toFixed(1))+' '+u[i]}
-function showG(){var t=fmtG(takenG);if(t!==shownG){shownG=t;document.getElementById('grams').textContent=t}}
+function fmtG(g){var u=['g','kg','t','kt','Mt','Gt'],i=0,v=g;if(g>=1000){v=g/1000;i=1;while(v>=1000&&i<5){v/=1000;i++}}return (i||v<10?v.toFixed(2):v<100?v.toFixed(1):Math.floor(v)+'')+' '+u[i]}
+function showG(){var t=fmtG(takenG);if(t!==shownG){shownG=t;document.getElementById('score').textContent=t}}
 function loop(now){
   const dt = Math.min((now-last)/1000, 0.05); last = now;
   key.bob += dt*2.2;
@@ -409,6 +411,15 @@ function loop(now){
   key.x = Math.max(key.w*0.3, Math.min(W-key.w*0.3, key.x));
   key.y = Math.max(key.h*0.5+nose.h*0.3, Math.min(H+key.h*0.15, key.y));
 
+  { const pp = key.drag && lastPtr ? lastPtr : null; const tp0 = keyTip();
+    const inN = q => q && Math.abs(q.x-nose.x) < nose.w*0.5 && Math.abs(q.y-nose.y) < nose.h*0.5;
+    const hit = inN(pp) ? pp : (inN(tp0) ? tp0 : null);
+    if(hit){ const dx = (hit.x-nose.x)/(nose.w*0.5), dy = (hit.y-nose.y)/(nose.h*0.5);
+      if(!nose.touching){ nose.vx += -dx*nose.w*0.05; nose.vy += -dy*nose.h*0.035; nose.touching = true; }
+      else { nose.vx += -dx*nose.w*0.004; nose.vy += -dy*nose.h*0.003; } }
+    else nose.touching = false;
+    nose.vx += -nose.ox*0.22; nose.vy += -nose.oy*0.22; nose.vx *= 0.82; nose.vy *= 0.82; nose.ox += nose.vx; nose.oy += nose.vy;
+    const mx = nose.w*0.12, my = nose.h*0.1; nose.ox = Math.max(-mx, Math.min(mx, nose.ox)); nose.oy = Math.max(-my, Math.min(my, nose.oy)); }
   const tip = keyTip(); let near = null;
   for(const n of nostrils()){ const dx = tip.x-n.x, dy = tip.y-n.y; if(dx*dx+dy*dy < Math.pow(54,2)) { near = n; break; } }
 
@@ -416,14 +427,14 @@ function loop(now){
     if(!sniffing){ sniffing = true; sniffSound(); }
     sniffAcc += dt;
     nose.inhale = Math.min(1, nose.inhale + dt*4);
-    powder -= Math.min(powder, 26*dt);
-    takenG += (4+Math.min(sniffAcc,6)*2.5)*dt; showG();
+    var powder0 = powder; powder -= Math.min(powder, 26*dt); powder0 = powder0 - powder;
+    takenG += (Math.min(powder0, 26*dt)) /1500; showG();
     const pa = powAnchor();
     if(Math.random() < 0.9) particles.push({ x: pa.x+(Math.random()-0.5)*18, y: pa.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: pickCol() });
     if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(curT().react); }
     if(powder <= 0){
       powder = 0; sniffing = false; sniffAcc = 0; sniffedOnce = false;
-      served++; document.getElementById('score').textContent = 'Noses: '+served;
+      served++; document.getElementById('servedN').textContent = served;
       say('Out of powder! Reload the key.');
     }
   } else {
@@ -454,7 +465,11 @@ function draw(now){
   loaded = true;
   const pl = sniffing ? Math.abs(Math.sin(sniffAcc*13)) : 0, ns = 1 + nose.inhale*0.05 + pl*0.035, nw = nose.w*ns*(1 - pl*0.025), nh = nose.h*ns;
   cx.imageSmoothingEnabled = false;
-  cx.drawImage(nImg, nose.x-nw/2, nose.y-nh/2, nw, nh);
+  { const sw = nImg.naturalWidth||nImg.width, sh = nImg.naturalHeight||nImg.height, N = 48;
+    for(let i=0;i<N;i++){ const a = i/N, b = (i+1)/N, wgt = a*a;   /* bout du nez (bas) bouge le plus, la racine reste fixe */
+      const y0 = nose.y-nh/2 + a*nh + nose.oy*wgt, y1 = nose.y-nh/2 + b*nh + nose.oy*(b*b);
+      const sq = 1 - (nose.oy/nose.h)*0.9*wgt*0 ;
+      cx.drawImage(nImg, 0, a*sh, sw, Math.max(1,(b-a)*sh), nose.x-nw/2 + nose.ox*wgt, y0, nw, Math.max(1, y1-y0+1)); } }
 
   const bobY = key.drag ? 0 : Math.sin(key.bob)*3, kx = key.x-key.w/2, ky = key.y-key.h/2 + bobY;
   cx.drawImage(hImg, kx, ky, key.w, key.h);      /* la main, par-dessus */
@@ -582,9 +597,9 @@ window.__cle = { get powder(){return powder}, get served(){return served}, get s
 })();
 
 </script>
-<script>(function(){var m=document.getElementById('menu'),sc=document.getElementById('score');if(m&&sc)m.appendChild(sc)})();</script><script>(function(){var g=document.getElementById('goal'),s=document.getElementById('score'),tm=0,first=1;
+<script>(function(){var m=document.getElementById('menu'),sc=document.getElementById('score');if(m&&sc)m.appendChild(sc)})();</script><script>(function(){var g=document.getElementById('goal'),s=document.getElementById('servedN'),tm=0,first=1;
 var L=["Noted.","That went fine.","Nobody saw that.","Okay.","Tuesday, probably.","It is what it is.","The nose says nothing.","Same time tomorrow.","Fine. Moving on.","A quiet success.","You should drink some water.","No one is keeping score. Except the score."];
 function show(h,ms){g.innerHTML=h;g.classList.remove('off');clearTimeout(tm);tm=setTimeout(function(){g.classList.add('off')},ms)}
 setTimeout(function(){if(first)g.classList.add('off')},25000);
 new MutationObserver(function(){first=0;var n=parseInt(s.textContent.replace(/\D/g,''))||0;if(n>0)show(L[(n-1)%L.length],2600)}).observe(s,{childList:true,characterData:true,subtree:true});})();</script></body>
-                      </html>
+          </html>
