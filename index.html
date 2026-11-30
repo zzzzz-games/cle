@@ -72,7 +72,7 @@ animation:grn .4s steps(3) infinite}
 </style><style id="one">
 #menu #score{position:static!important;flex:0 0 auto;display:flex;align-items:center;height:44px;box-sizing:border-box;margin-left:-2px;padding:0 6px!important;font:bold 13px 'Courier New',Courier,monospace!important;border:2px solid #fff!important;white-space:nowrap;color:#fff}
 #menu button{font-size:14px!important}
-</style></head>
+</style><style>#grams{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:6;font:bold min(13vw,64px) 'Courier New',Courier,monospace;color:#fff;background:rgba(0,0,0,.85);border:3px solid #fff;padding:2px 12px;pointer-events:none;letter-spacing:1px;text-shadow:3px 3px 0 #000;font-variant-numeric:tabular-nums}</style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="menu" class="ui"><button id="mS">SKIN</button><button id="mC">POWDER</button><button id="mM">MUSIC</button><button id="mR" title="REC"><span class="rd"></span></button><button id="mK" title="Coin game" aria-label="Coin game">$</button></div>
@@ -80,7 +80,7 @@ animation:grn .4s steps(3) infinite}
 <div id="sel" class="ui"></div>
 <div id="tname" class="ui"></div>
 <div id="tools" class="ui"><button id="bColor" title="Color"></button><button id="bRec" title="Record your sniff">REC</button><button id="bMus" title="Music">♪</button></div>
-<div id="score" class="ui">Noses: 0</div><div id="mixname" class="ui"></div>
+<div id="score" class="ui">Noses: 0</div><div id="grams" class="ui">0.0 g</div><div id="mixname" class="ui"></div>
 <div id="goal" class="ui"><b>GOAL:</b> serve the nose.<br><b>DRAG</b> the hand. Put the key tip in a nostril.</div><button id="reload" class="ui">Reload key</button>
 <div id="pan"><div id="panIn"></div></div>
 <iframe id="yt" allow="autoplay; encrypted-media" title="music"></iframe>
@@ -394,6 +394,9 @@ buildSel();
 
 /* ---- boucle ---- */
 let last = performance.now(), sniffedOnce = false, sniffAcc = 0;
+let takenG = 0, shownG = '';
+function fmtG(g){var u=['g','kg','t','kt','Mt','Gt'],i=0,v=g;if(g>=1000){v=g/1000;i=1;while(v>=1000&&i<5){v/=1000;i++}}return (i?v.toFixed(2):(Math.floor(v*10)/10).toFixed(1))+' '+u[i]}
+function showG(){var t=fmtG(takenG);if(t!==shownG){shownG=t;document.getElementById('grams').textContent=t}}
 function loop(now){
   const dt = Math.min((now-last)/1000, 0.05); last = now;
   key.bob += dt*2.2;
@@ -414,6 +417,7 @@ function loop(now){
     sniffAcc += dt;
     nose.inhale = Math.min(1, nose.inhale + dt*4);
     powder -= Math.min(powder, 26*dt);
+    takenG += (4+Math.min(sniffAcc,6)*2.5)*dt; showG();
     const pa = powAnchor();
     if(Math.random() < 0.9) particles.push({ x: pa.x+(Math.random()-0.5)*18, y: pa.y+(Math.random()-0.5)*10, tx: near.x, ty: near.y, t: 0, dur: 0.28+Math.random()*0.2, col: pickCol() });
     if(sniffAcc > 0.6 && !sniffedOnce){ sniffedOnce = true; say(curT().react); }
