@@ -47,7 +47,7 @@
   #menu button{font-size:13px!important;letter-spacing:0}
   #menu button .rd{display:inline-block;width:18px;height:18px;border-radius:50%;background:#d11;border:2px solid #600;vertical-align:middle}
   #panIn{max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
-  #mixname{position:fixed;left:8px;bottom:14px;font:bold 12px 'Courier New',Courier,monospace;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;padding:3px 6px;z-index:5;max-width:48vw}
+  #mixname{position:fixed;left:8px;bottom:14px;font:bold 12px 'Courier New',Courier,monospace;color:#fff;background:rgba(15,15,15,.85);border:2px solid #fff;padding:3px 6px;z-index:5;max-width:48vw;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
   #score{top:52px!important;right:8px!important;font:bold 12px 'Courier New',Courier,monospace!important;border-radius:0!important;border:2px solid #fff!important;padding:3px 6px!important}
   #yt{top:96px!important}
 </style>
@@ -240,7 +240,7 @@ const TYPES = [
 ];
 let tIdx = 0, selSet = [0];
 function curT(){ const L = selSet.map(i => TYPES[i]); const cols = []; L.forEach(x => x.cols.forEach(c => { if(!cols.includes(c)) cols.push(c); }));
-  const name = L.length <= 3 ? L.map(x => x.name).join(' + ') : L.slice(0,2).map(x => x.name).join(' + ')+' +'+(L.length-2);
+  const name = L.map(x => x.name).join(' + ');
   return { name, col: cols[0], edge: L[0].edge, cols, react: L.length > 1 ? 'What a mix!' : 'Whoa!' }; }
 function pickCol(){ const c = curT().cols; return c[Math.floor(Math.random()*c.length)]; }
 
